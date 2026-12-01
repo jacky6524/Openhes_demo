@@ -12,9 +12,15 @@ import { create } from 'zustand'
  * （ONLINE_RATE_THRESHOLDS）還是各自的舊值，是否一起改吃這份待業主確認。
  * TODO: 上線改成啟動時打 ovw-002 取得、參數調整頁儲存時打 PUT /config/key/{key}（updatedBy＝webui:<帳號>）。
  */
-export type ApiMetric = 'meterConnectivity' | 'dcuConnectivity' | 'lpRate' | 'altRate' | 'midnightRate'
+export type ApiMetric =
+  | 'meterConnectivity'
+  | 'dcuConnectivity'
+  | 'lpRate'
+  | 'altRate'
+  | 'midnightRate'
+  | 'signalStrength'
 
-export interface ApiThreshold { good: number; warning: number } // 百分比
+export interface ApiThreshold { good: number; warning: number }
 
 export interface MetricMeta {
   key: ApiMetric
@@ -23,20 +29,56 @@ export interface MetricMeta {
   slug: string
   /** 這個指標目前套用在哪些畫面（給操作者看改了會影響哪裡） */
   usedBy: string
+  /** 數值單位（% 或 dBm） */
+  unit: string
+  /** 允許下限／上限／調整步階 */
+  min: number
+  max: number
+  step: number
+  /** 綠燈／黃燈對應名稱 */
+  goodLabel: string
+  warningLabel: string
+  /** 原廠預設門檻 */
+  defaultValue: ApiThreshold
 }
 
-export const METRICS: MetricMeta[] = [
-  { key: 'meterConnectivity', label: '電表連線率', slug: 'meter-connectivity', usedBy: '裝置列表・上線率' },
-  { key: 'dcuConnectivity', label: 'DCU 連線率', slug: 'dcu-connectivity', usedBy: '—（尚未套用）' },
-  { key: 'lpRate', label: 'LP 讀表率', slug: 'lp-rate', usedBy: '裝置列表・讀表率' },
-  { key: 'altRate', label: 'ALT 讀表率', slug: 'alt-rate', usedBy: '—（尚未套用）' },
-  { key: 'midnightRate', label: 'MN 讀表率', slug: 'mn-rate', usedBy: '—（尚未套用）' },
-]
-
-/** 後端限制（同 AppConfig 的 minValue／maxValue） */
+/** 比率類指標的後端限制與預設（同 AppConfig 的 minValue／maxValue） */
 export const LIMIT = { min: 50, max: 100 } as const
-/** 原廠預設（AppConfig defaultValue；五個指標相同） */
 export const DEFAULT_THRESHOLD: ApiThreshold = { good: 97, warning: 95 }
+/** 訊號強度（dBm）限制與預設：數值越大（越接近 0）訊號越強 */
+export const SIGNAL_LIMIT = { min: -120, max: -50 } as const
+export const DEFAULT_SIGNAL_THRESHOLD: ApiThreshold = { good: -85, warning: -100 }
+
+const RATE_CFG = {
+  unit: '%',
+  min: LIMIT.min,
+  max: LIMIT.max,
+  step: 0.1,
+  goodLabel: '良好',
+  warningLabel: '注意',
+  defaultValue: DEFAULT_THRESHOLD,
+} as const
+
+export const METRICS: MetricMeta[] = [
+  { key: 'meterConnectivity', label: '電表連線率', slug: 'meter-connectivity', usedBy: '裝置列表・上線率', ...RATE_CFG },
+  { key: 'dcuConnectivity', label: 'DCU 連線率', slug: 'dcu-connectivity', usedBy: '—（尚未套用）', ...RATE_CFG },
+  { key: 'lpRate', label: 'LP 讀表率', slug: 'lp-rate', usedBy: '裝置列表・讀表率', ...RATE_CFG },
+  { key: 'altRate', label: 'ALT 讀表率', slug: 'alt-rate', usedBy: '—（尚未套用）', ...RATE_CFG },
+  { key: 'midnightRate', label: 'MN 讀表率', slug: 'mn-rate', usedBy: '—（尚未套用）', ...RATE_CFG },
+  {
+    key: 'signalStrength',
+    label: '訊號強度趨勢',
+    slug: 'signal-strength',
+    usedBy: '即時查詢・訊號強度趨勢',
+    unit: 'dBm',
+    min: SIGNAL_LIMIT.min,
+    max: SIGNAL_LIMIT.max,
+    step: 1,
+    goodLabel: '強',
+    warningLabel: '中',
+    defaultValue: DEFAULT_SIGNAL_THRESHOLD,
+  },
+]
 
 /** 最後修改紀錄（每個設定鍵各一筆；null＝從沒改過、沿用系統預設） */
 export interface ChangeLog { by: string; at: string }
@@ -48,6 +90,7 @@ const SEED: Record<ApiMetric, ApiThreshold> = {
   lpRate: { good: 97, warning: 95 },
   altRate: { good: 97, warning: 95 },
   midnightRate: { good: 97, warning: 95 },
+  signalStrength: { ...DEFAULT_SIGNAL_THRESHOLD },
 }
 const SEED_LOG: Record<ApiMetric, { good: ChangeLog | null; warning: ChangeLog | null }> = {
   meterConnectivity: { good: null, warning: { by: 'webui:vincent', at: '2026/10/01 15:18' } },
@@ -55,6 +98,7 @@ const SEED_LOG: Record<ApiMetric, { good: ChangeLog | null; warning: ChangeLog |
   lpRate: { good: { by: 'webui', at: '2026/09/30 15:29' }, warning: null },
   altRate: { good: null, warning: null },
   midnightRate: { good: null, warning: null },
+  signalStrength: { good: null, warning: null },
 }
 
 interface State {
@@ -97,11 +141,18 @@ export function lightOf(pct: number, t: ApiThreshold): Light {
 }
 
 /** 單一指標的驗證訊息；沒問題回 null（規則同後端 PUT /config 的 400） */
-export function validate(t: ApiThreshold): string | null {
-  for (const [side, v] of [['良好', t.good], ['注意', t.warning]] as const) {
+export function validate(t: ApiThreshold, meta?: Pick<MetricMeta, 'min' | 'max' | 'unit' | 'goodLabel' | 'warningLabel'>): string | null {
+  const min = meta?.min ?? LIMIT.min
+  const max = meta?.max ?? LIMIT.max
+  const unit = meta?.unit ?? '%'
+  const goodLabel = meta?.goodLabel ?? '良好'
+  const warningLabel = meta?.warningLabel ?? '注意'
+  const fmt = (v: number) => (unit === '%' ? `${v}%` : `${v} ${unit}`)
+
+  for (const [side, v] of [[goodLabel, t.good], [warningLabel, t.warning]] as const) {
     if (!Number.isFinite(v)) return `${side}門檻請輸入數字`
-    if (v < LIMIT.min || v > LIMIT.max) return `${side}門檻需介於 ${LIMIT.min}% ～ ${LIMIT.max}%`
+    if (v < min || v > max) return `${side}門檻需介於 ${fmt(min)} ～ ${fmt(max)}`
   }
-  if (t.good <= t.warning) return '良好門檻必須大於注意門檻'
+  if (t.good <= t.warning) return `${goodLabel}門檻必須大於${warningLabel}門檻`
   return null
 }

@@ -4,8 +4,8 @@ import { PageTitle } from '@/components/shared/PageTitle'
 import { Th } from '@/components/table/tableBits'
 import { health } from '@/tokens'
 import {
-  useThresholds, METRICS, LIMIT, DEFAULT_THRESHOLD, validate,
-  type ApiMetric, type ApiThreshold, type ChangeLog,
+  useThresholds, METRICS, LIMIT, SIGNAL_LIMIT, validate,
+  type ApiMetric, type ApiThreshold, type ChangeLog, type MetricMeta,
 } from '@/config/statusThresholds'
 
 /**
@@ -41,7 +41,7 @@ export function ParamSettings() {
     [draft],
   )
   const errors = useMemo(
-    () => Object.fromEntries(METRICS.map((m) => [m.key, validate(parsed[m.key])])) as Record<ApiMetric, string | null>,
+    () => Object.fromEntries(METRICS.map((m) => [m.key, validate(parsed[m.key], m)])) as Record<ApiMetric, string | null>,
     [parsed],
   )
   const changed = METRICS.filter((m) => parsed[m.key].good !== values[m.key].good || parsed[m.key].warning !== values[m.key].warning)
@@ -52,9 +52,9 @@ export function ParamSettings() {
     setNotice('')
     setDraft((d) => ({ ...d, [k]: { ...d[k], [side]: v } }))
   }
-  const resetRow = (k: ApiMetric) => {
+  const resetRow = (m: MetricMeta) => {
     setNotice('')
-    setDraft((d) => ({ ...d, [k]: { good: String(DEFAULT_THRESHOLD.good), warning: String(DEFAULT_THRESHOLD.warning) } }))
+    setDraft((d) => ({ ...d, [m.key]: { good: String(m.defaultValue.good), warning: String(m.defaultValue.warning) } }))
   }
   const revert = () => { setDraft(toDraft(values)); setNotice('') }
   const save = () => {
@@ -74,14 +74,14 @@ export function ParamSettings() {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface shadow-card">
           <div className="flex shrink-0 items-center gap-3 border-b border-divider px-4 py-3">
             <div className="min-w-0 flex-1">
-              <h2 className="text-[16px] font-semibold text-ink">燈號門檻</h2>
-              <p className="mt-0.5 text-[12.5px] text-ink-sub">
-                比率達到<b className="text-ink">良好門檻</b>顯示綠燈；介於注意與良好之間顯示黃燈；低於<b className="text-ink">注意門檻</b>顯示紅燈。
-                可設定範圍 {LIMIT.min}%～{LIMIT.max}%，良好必須大於注意。儲存後約 30 秒內生效。
+              <h2 className="text-[17px] font-semibold text-ink">燈號門檻</h2>
+              <p className="mt-0.5 text-[13.5px] text-ink-sub">
+                數值達到<b className="text-ink">良好／強門檻</b>顯示綠燈；介於注意／中與良好／強之間顯示黃燈；低於<b className="text-ink">注意／中門檻</b>顯示紅燈。
+                比率類範圍 {LIMIT.min}%～{LIMIT.max}%、訊號強度範圍 {SIGNAL_LIMIT.min}～{SIGNAL_LIMIT.max} dBm，良好／強必須大於注意／中。儲存後約 30 秒內生效。
               </p>
             </div>
             {notice && (
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: health.good.stroke }}>
+              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: health.good.stroke }}>
                 <CircleCheck size={16} />{notice}
               </span>
             )}
@@ -103,13 +103,13 @@ export function ParamSettings() {
           </div>
 
           <div className="min-h-0 flex-1 overflow-auto">
-            <table className="w-full table-fixed text-[13px] border-collapse">
+            <table className="w-full table-fixed text-[14px] border-collapse">
               <colgroup>
-                <col style={{ width: '17%' }} />
-                <col style={{ width: '49%' }} />
+                <col style={{ width: '18%' }} />
+                <col style={{ width: '46%' }} />
                 <col style={{ width: '13%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '116px' }} />
+                <col style={{ width: '15%' }} />
+                <col style={{ width: '124px' }} />
               </colgroup>
               <thead>
                 <tr className="text-ink-sub">
@@ -125,42 +125,63 @@ export function ParamSettings() {
                   const err = errors[m.key]
                   const t = parsed[m.key]
                   const rowChanged = changed.includes(m)
-                  const isDefault = t.good === DEFAULT_THRESHOLD.good && t.warning === DEFAULT_THRESHOLD.warning
+                  const isDefault = t.good === m.defaultValue.good && t.warning === m.defaultValue.warning
+                  const fmtUnit = (v: number) => (m.unit === '%' ? `${v}%` : `${v} ${m.unit}`)
                   return (
                     <tr key={m.key} className={`border-b border-divider align-middle ${rowChanged ? 'bg-brand-soft/40' : ''}`}>
                       <td className="px-3 py-6">
-                        <div className="font-semibold text-ink">{m.label}</div>
-                        <div className="mt-0.5 break-all font-mono text-[11px] text-ink-mut">openhes.status.{m.slug}.*</div>
+                        <div className="text-[15px] font-semibold text-ink">{m.label}</div>
+                        <div className="mt-0.5 break-all font-mono text-[12.5px] text-ink-mut">openhes.status.{m.slug}.*</div>
                       </td>
                       <td className="px-3 py-6">
                         {/* 色帶在上、數值輸入在下（2026-11-19 業主：不一定要左右）；拖箭頭或打字都會同步 */}
                         {err ? (
                           <div className="pt-[11px]">
                             <div className="h-2.5 rounded-full bg-inset" />
-                            <div className="mt-1 h-4" />
+                            <div className="mt-1 h-5" />
                           </div>
                         ) : (
-                          <LightBar t={t} onChange={(side, v) => set(m.key, side, String(v))} />
+                          <LightBar meta={m} t={t} onChange={(side, v) => set(m.key, side, String(v))} />
                         )}
                         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
-                          <PctInput label="注意" color={health.warning.stroke} value={draft[m.key].warning} invalid={!!err} onChange={(v) => set(m.key, 'warning', v)} />
-                          <PctInput label="良好" color={health.good.stroke} value={draft[m.key].good} invalid={!!err} onChange={(v) => set(m.key, 'good', v)} />
-                          {err && <span className="w-full text-center text-[12px]" style={{ color: health.alert.stroke }}>{err}</span>}
+                          <ThresholdInput
+                            label={m.warningLabel}
+                            color={health.warning.stroke}
+                            value={draft[m.key].warning}
+                            min={m.min}
+                            max={m.max}
+                            step={m.step}
+                            unit={m.unit}
+                            invalid={!!err}
+                            onChange={(v) => set(m.key, 'warning', v)}
+                          />
+                          <ThresholdInput
+                            label={m.goodLabel}
+                            color={health.good.stroke}
+                            value={draft[m.key].good}
+                            min={m.min}
+                            max={m.max}
+                            step={m.step}
+                            unit={m.unit}
+                            invalid={!!err}
+                            onChange={(v) => set(m.key, 'good', v)}
+                          />
+                          {err && <span className="w-full text-center text-[13px]" style={{ color: health.alert.stroke }}>{err}</span>}
                         </div>
                       </td>
-                      <td className="px-3 py-6 text-ink-sub">{m.usedBy}</td>
-                      <td className="px-3 py-6 text-[12px] leading-snug text-ink-sub">
-                        <LogLine side="良好" log={log[m.key].good} />
-                        <LogLine side="注意" log={log[m.key].warning} />
+                      <td className="px-3 py-6 text-[14px] text-ink">{m.usedBy}</td>
+                      <td className="px-3 py-6 text-[13px] leading-relaxed text-ink">
+                        <LogLine side={m.goodLabel} log={log[m.key].good} />
+                        <LogLine side={m.warningLabel} log={log[m.key].warning} />
                       </td>
                       <td className="px-3 py-6 text-right">
                         <button
-                          onClick={() => resetRow(m.key)}
+                          onClick={() => resetRow(m)}
                           disabled={isDefault}
-                          title={`還原為原廠預設（良好 ${DEFAULT_THRESHOLD.good}%／注意 ${DEFAULT_THRESHOLD.warning}%）`}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[12px] text-ink-sub hover:bg-inset hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent"
+                          title={`還原為原廠預設（${m.goodLabel} ${fmtUnit(m.defaultValue.good)}／${m.warningLabel} ${fmtUnit(m.defaultValue.warning)}）`}
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[14px] text-ink-sub hover:bg-inset hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent"
                         >
-                          <RotateCcw size={13} />還原預設
+                          <RotateCcw size={14} />還原預設
                         </button>
                       </td>
                     </tr>
@@ -168,7 +189,7 @@ export function ParamSettings() {
                 })}
               </tbody>
             </table>
-            <p className="px-4 py-3 text-[12px] leading-relaxed text-ink-mut">
+            <p className="px-4 py-3 text-[13px] leading-relaxed text-ink-sub">
               「套用畫面」為 prototype 目前接上這組門檻的畫面。系統總覽與 DCU總覽仍使用各自的門檻設定，尚未改接這裡。
             </p>
           </div>
@@ -178,61 +199,63 @@ export function ParamSettings() {
   )
 }
 
-function PctInput({ label, color, value, invalid, onChange }: {
+function ThresholdInput({ label, color, value, min, max, step, unit, invalid, onChange }: {
   label: string
   color: string
   value: string
+  min: number
+  max: number
+  step: number
+  unit: string
   invalid: boolean
   onChange: (v: string) => void
 }) {
+  const isDbm = unit !== '%'
   return (
     <label className="flex shrink-0 items-center gap-2">
-      <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-ink-sub">
+      <span className="flex items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold text-ink">
         <span className="size-2 rounded-full" style={{ background: color }} />{label} ≥
       </span>
-    <div className="relative w-[104px]">
-      <input
-        type="number"
-        inputMode="decimal"
-        step={0.1}
-        min={LIMIT.min}
-        max={LIMIT.max}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-9 w-full rounded-md border bg-surface pl-3 pr-7 text-[14px] tabular-nums text-ink focus:outline-none ${invalid ? 'border-danger focus:border-danger' : 'border-border focus:border-brand'}`}
-      />
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-ink-mut">%</span>
-    </div>
+      <div className={`relative ${isDbm ? 'w-[132px]' : 'w-[108px]'}`}>
+        <input
+          type="number"
+          inputMode="decimal"
+          step={step}
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={`h-9 w-full rounded-md border bg-surface pl-3 ${isDbm ? 'pr-12' : 'pr-7'} text-[15px] tabular-nums text-ink focus:outline-none ${invalid ? 'border-danger focus:border-danger' : 'border-border focus:border-brand'}`}
+        />
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[14px] text-ink-sub">{unit}</span>
+      </div>
     </label>
   )
 }
 
 type Side = 'good' | 'warning'
-const STEP = 0.1
-const MIN_GAP = STEP // 良好必須大於注意：拖曳時至少差一格
-const round1 = (v: number) => Math.round(v * 10) / 10
+const roundByStep = (v: number, step: number) =>
+  step >= 1 ? Math.round(v / step) * step : Math.round(v * 10) / 10
 
 /**
- * 50%～100% 的色帶：紅（< 注意）／黃（注意～良好）／綠（≥ 良好），下方標出兩個門檻。
- * 2026-11-11：色帶上方兩個箭頭可拖動調整門檻（同步回左邊輸入框）。
- *   · 拖箭頭，或在色帶任一處按下 → 最近的那個箭頭跳過去並跟著拖
- *   · 每格 0.1%；兩個箭頭不能交叉（良好至少比注意大 0.1）
- *   · 箭頭可用鍵盤：Tab 選到後 ←／→ 調 0.1，Shift＋←／→ 調 1
+ * 門檻色帶：紅（< 注意／中）／黃（注意～良好）／綠（≥ 良好／強），上方兩個箭頭可拖曳調整。
+ * 支援百分比（50%～100%，每格 0.1%）與訊號強度（-120～-50 dBm，每格 1 dBm）。
  */
-function LightBar({ t, onChange }: { t: ApiThreshold; onChange?: (side: Side, v: number) => void }) {
-  const span = LIMIT.max - LIMIT.min
-  const at = (v: number) => ((v - LIMIT.min) / span) * 100
+function LightBar({ meta, t, onChange }: { meta: MetricMeta; t: ApiThreshold; onChange?: (side: Side, v: number) => void }) {
+  const span = meta.max - meta.min
+  const at = (v: number) => ((v - meta.min) / span) * 100
   const trackRef = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState<Side | null>(null)
+  const fmtUnit = (v: number) => (meta.unit === '%' ? `${v}%` : `${v} ${meta.unit}`)
 
   /** 依另一端限制範圍，回傳合法值 */
   const clampSide = (side: Side, v: number) =>
     side === 'warning'
-      ? round1(Math.min(Math.max(v, LIMIT.min), t.good - MIN_GAP))
-      : round1(Math.max(Math.min(v, LIMIT.max), t.warning + MIN_GAP))
+      ? roundByStep(Math.min(Math.max(v, meta.min), t.good - meta.step), meta.step)
+      : roundByStep(Math.max(Math.min(v, meta.max), t.warning + meta.step), meta.step)
   const valueAt = (clientX: number) => {
     const box = trackRef.current!.getBoundingClientRect()
-    return LIMIT.min + ((clientX - box.left) / box.width) * span
+    return meta.min + ((clientX - box.left) / box.width) * span
   }
   const move = (side: Side, v: number) => {
     const nv = clampSide(side, v)
@@ -257,21 +280,23 @@ function LightBar({ t, onChange }: { t: ApiThreshold; onChange?: (side: Side, v:
     const d = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0
     if (!d) return
     e.preventDefault()
-    move(side, t[side] + d * (e.shiftKey ? 1 : STEP))
+    const fast = meta.step >= 1 ? 5 : 1
+    move(side, t[side] + d * (e.shiftKey ? fast : meta.step))
   }
 
   const handle = (side: Side) => {
     const active = dragging === side
     const color = side === 'good' ? health.good.stroke : health.warning.stroke
+    const label = side === 'good' ? meta.goodLabel : meta.warningLabel
     return (
       <button
         type="button"
         role="slider"
-        aria-label={side === 'good' ? '良好門檻' : '注意門檻'}
-        aria-valuemin={LIMIT.min}
-        aria-valuemax={LIMIT.max}
+        aria-label={`${label}門檻`}
+        aria-valuemin={meta.min}
+        aria-valuemax={meta.max}
         aria-valuenow={t[side]}
-        title={`${side === 'good' ? '良好' : '注意'}門檻 ${t[side]}%（拖曳調整；←→ 微調 0.1，Shift 加速）`}
+        title={`${label}門檻 ${fmtUnit(t[side])}（拖曳調整；←→ 微調 ${meta.step}，Shift 加速）`}
         onKeyDown={onKey(side)}
         onPointerDown={(e) => { e.stopPropagation(); onDown(e as unknown as React.PointerEvent<HTMLDivElement>, side) }}
         className="absolute top-0 -translate-x-1/2 cursor-ew-resize rounded-sm px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -305,9 +330,9 @@ function LightBar({ t, onChange }: { t: ApiThreshold; onChange?: (side: Side, v:
       </div>
       </div>
       {/* 2026-11-19 門檻數值已在兩側輸入框，色帶下只標兩端刻度 */}
-      <div className="mt-1 flex h-4 justify-between text-[11px] tabular-nums text-ink-mut">
-        <span>{LIMIT.min}%</span>
-        <span>{LIMIT.max}%</span>
+      <div className="mt-1 flex h-5 justify-between text-[13px] tabular-nums text-ink-sub">
+        <span>{fmtUnit(meta.min)}</span>
+        <span>{fmtUnit(meta.max)}</span>
       </div>
     </div>
   )
@@ -316,8 +341,8 @@ function LightBar({ t, onChange }: { t: ApiThreshold; onChange?: (side: Side, v:
 function LogLine({ side, log }: { side: string; log: ChangeLog | null }) {
   return (
     <div>
-      <span className="text-ink-mut">{side}：</span>
-      {log ? <span className="tabular-nums">{log.at}・{log.by}</span> : <span className="text-ink-mut">系統預設</span>}
+      <span className="text-ink-sub">{side}：</span>
+      {log ? <span className="tabular-nums text-ink">{log.at}・{log.by}</span> : <span className="text-ink-mut">系統預設</span>}
     </div>
   )
 }

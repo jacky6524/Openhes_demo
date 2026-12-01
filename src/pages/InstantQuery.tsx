@@ -6,6 +6,7 @@ import { Th, SortHead, InfiniteFooter, useInfiniteRows, type SortDir } from '@/c
 import { status as statusTok } from '@/tokens'
 import { PageTitle } from '@/components/shared/PageTitle'
 import { PillTabs } from '@/components/shared/PillTabs'
+import { useThresholds, SIGNAL_LIMIT, type ApiThreshold } from '@/config/statusThresholds'
 
 /**
  * 裝置管理 · 即裝即查（Figma 3966:26671／3966:28710／3966:29593，同一頁依「搜尋模式」變三種版面）：
@@ -124,6 +125,7 @@ function MeterResult({ m }: { m: MeterListRow }) {
   const noFirst = seedOf(m.meterNo) % 2 === 0
   const stamp = lpStamp(m.lastLp)
   const hours = useMemo(() => meterHours(m), [m])
+  const sigThreshold = useThresholds((s) => s.values.signalStrength)
   return (
     <>
       <Card>
@@ -148,7 +150,7 @@ function MeterResult({ m }: { m: MeterListRow }) {
         <Section title="最後LP時間" stamp={stamp} />
       </Card>
       <div className="grid min-h-[320px] flex-1 grid-cols-2 gap-3">
-        <SortTable title="連線紀錄" hint="近 24 小時" fill columns={['連線日期', '訊號強度']} sortable={[]} rows={connRows(hours)} empty={`近 24 小時沒有連線紀錄（最後回報 ${stamp}）`} />
+        <SortTable title="連線紀錄" hint="近 24 小時" fill columns={['連線日期', '訊號強度']} sortable={[]} rows={connRows(hours, sigThreshold)} empty={`近 24 小時沒有連線紀錄（最後回報 ${stamp}）`} />
         <ReadRateCard hours={hours} lastStamp={stamp} meterNo={m.meterNo} />
       </div>
     </>
@@ -159,6 +161,7 @@ function DcuResult({ d }: { d: DcuListRow }) {
   const noFirst = seedOf(d.serial) % 2 === 0
   const stamp = '2026/08/26 15:00'
   const hours = useMemo(() => dcuHours(d), [d])
+  const sigThreshold = useThresholds((s) => s.values.signalStrength)
   return (
     <>
       <Card>
@@ -180,7 +183,7 @@ function DcuResult({ d }: { d: DcuListRow }) {
         </Section>
       </Card>
       <div className="grid min-h-[320px] flex-1 grid-cols-2 gap-3">
-        <SortTable title="連線紀錄" hint="近 24 小時" fill columns={['連線日期', '訊號強度']} sortable={[]} rows={connRows(hours)} empty="近 24 小時沒有連線紀錄" />
+        <SortTable title="連線紀錄" hint="近 24 小時" fill columns={['連線日期', '訊號強度']} sortable={[]} rows={connRows(hours, sigThreshold)} empty="近 24 小時沒有連線紀錄" />
         <SignalCard title="訊號強度趨勢" hint="近 24 小時・每小時一筆・數值越大訊號越好" points={hours} empty="近 24 小時沒有連線紀錄" />
       </div>
     </>
@@ -286,8 +289,8 @@ function dcuHours(d: DcuListRow): HourPoint[] {
 }
 
 /** 連線紀錄表：有連線的小時各一筆，新到舊 */
-function connRows(hours: HourPoint[]): string[][] {
-  return hours.filter((h) => h.v !== null).reverse().map((h) => [`${h.full}:00`, `${h.v} dBm（${gradeOf(h.v!).label}）`])
+function connRows(hours: HourPoint[], t: ApiThreshold): string[][] {
+  return hours.filter((h) => h.v !== null).reverse().map((h) => [`${h.full}:00`, `${h.v} dBm（${gradeOf(h.v!, t).label}）`])
 }
 
 /* ───────────────────────── 圖表 ───────────────────────── */
@@ -607,48 +610,56 @@ function RateTip({
 }
 
 /**
- * 訊號強度分級與色卡設定：
+ * 訊號強度分級與色卡設定（門檻同步自「權限管理 › 參數調整」的訊號強度趨勢設定）：
  * - 圖表左側 Y 軸標記明確的 dBm 數值，數值越大（越接近 0）代表訊號越強。
  * - 強 / 中 / 弱 獨立以色卡呈現，對應圖表中三帶背景色與門檻線。
  */
-const SIG_FLOOR = -120
-const SIG_CEIL = -50
+const SIG_FLOOR = SIGNAL_LIMIT.min
+const SIG_CEIL = SIGNAL_LIMIT.max
 const SIG_TICKS = [-120, -100, -85, -70, -50]
-const SIG_GRADES = [
-  {
-    label: '強',
-    min: -85,
-    max: SIG_CEIL,
-    fill: '#ECFDF5',
-    color: '#059669',
-    cardBg: '#F0FDF4',
-    cardBorder: '#BBF7D0',
-    range: '≥ -85 dBm',
-  },
-  {
-    label: '中',
-    min: -100,
-    max: -85,
-    fill: '#FFFBEB',
-    color: '#D97706',
-    cardBg: '#FFFDF5',
-    cardBorder: '#FDE68A',
-    range: '-85 ~ -100 dBm',
-  },
-  {
-    label: '弱',
-    min: SIG_FLOOR,
-    max: -100,
-    fill: '#FEF2F2',
-    color: '#DC2626',
-    cardBg: '#FEF2F2',
-    cardBorder: '#FECACA',
-    range: '< -100 dBm',
-  },
-] as const
-const gradeOf = (v: number) => SIG_GRADES.find((g) => v >= g.min) ?? SIG_GRADES[2]
+
+function buildSigGrades(t: ApiThreshold) {
+  return [
+    {
+      label: '強',
+      min: t.good,
+      max: SIG_CEIL,
+      fill: '#ECFDF5',
+      color: '#059669',
+      cardBg: '#F0FDF4',
+      cardBorder: '#BBF7D0',
+      range: `≥ ${t.good} dBm`,
+    },
+    {
+      label: '中',
+      min: t.warning,
+      max: t.good,
+      fill: '#FFFBEB',
+      color: '#D97706',
+      cardBg: '#FFFDF5',
+      cardBorder: '#FDE68A',
+      range: `${t.good} ~ ${t.warning} dBm`,
+    },
+    {
+      label: '弱',
+      min: SIG_FLOOR,
+      max: t.warning,
+      fill: '#FEF2F2',
+      color: '#DC2626',
+      cardBg: '#FEF2F2',
+      cardBorder: '#FECACA',
+      range: `< ${t.warning} dBm`,
+    },
+  ] as const
+}
+const gradeOf = (v: number, t: ApiThreshold) => {
+  const grades = buildSigGrades(t)
+  return grades.find((g) => v >= g.min) ?? grades[2]
+}
 
 function SignalCard({ title, hint, points, empty }: { title: string; hint: string; points: HourPoint[]; empty: string }) {
+  const sigThreshold = useThresholds((s) => s.values.signalStrength)
+  const grades = useMemo(() => buildSigGrades(sigThreshold), [sigThreshold])
   const has = points.some((p) => p.v !== null)
   const line = statusTok.info.fg
   const validTotal = points.filter((p) => p.v !== null).length
@@ -664,8 +675,8 @@ function SignalCard({ title, hint, points, empty }: { title: string; hint: strin
         <>
           {/* 強 / 中 / 弱 色卡對應 */}
           <div className="mt-3 grid grid-cols-3 gap-2">
-            {SIG_GRADES.map((g) => {
-              const count = points.filter((p) => p.v !== null && gradeOf(p.v).label === g.label).length
+            {grades.map((g) => {
+              const count = points.filter((p) => p.v !== null && gradeOf(p.v, sigThreshold).label === g.label).length
               const pct = validTotal > 0 ? Math.round((count / validTotal) * 100) : 0
               return (
                 <div
@@ -695,10 +706,10 @@ function SignalCard({ title, hint, points, empty }: { title: string; hint: strin
             <ResponsiveContainer width="100%" height="100%">
               {/* 純折線圖：保留強/中/弱綠黃紅背景分級色塊與門檻線，移除曲線下方的漸層面積底色 */}
               <LineChart data={points} margin={{ top: 12, right: 16, bottom: 0, left: 0 }}>
-                {SIG_GRADES.map((g) => (
+                {grades.map((g) => (
                   <ReferenceArea key={g.label} y1={g.min} y2={g.max} fill={g.fill} fillOpacity={0.85} stroke="none" ifOverflow="hidden" />
                 ))}
-                {[-100, -85].map((y) => (
+                {[sigThreshold.warning, sigThreshold.good].map((y) => (
                   <ReferenceLine key={y} y={y} stroke="#CBD5E1" strokeDasharray="3 3" />
                 ))}
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} interval={1} />
@@ -711,7 +722,7 @@ function SignalCard({ title, hint, points, empty }: { title: string; hint: strin
                   tick={{ fontSize: 11, fill: '#6A7282' }}
                   width={62}
                 />
-                <Tooltip cursor={{ stroke: '#C9CDD4', strokeDasharray: '3 3' }} content={<SigTip />} />
+                <Tooltip cursor={{ stroke: '#C9CDD4', strokeDasharray: '3 3' }} content={<SigTip threshold={sigThreshold} />} />
                 <Line
                   dataKey="v"
                   type="monotone"
@@ -733,10 +744,10 @@ function SignalCard({ title, hint, points, empty }: { title: string; hint: strin
   )
 }
 
-function SigTip({ active, payload }: { active?: boolean; payload?: Array<{ payload: HourPoint }> }) {
+function SigTip({ active, payload, threshold }: { active?: boolean; payload?: Array<{ payload: HourPoint }>; threshold: ApiThreshold }) {
   const p = active ? payload?.[0]?.payload : null
   if (!p) return null
-  const g = p.v !== null ? gradeOf(p.v) : null
+  const g = p.v !== null ? gradeOf(p.v, threshold) : null
   return (
     <div className="rounded-lg border border-border bg-surface px-3 py-2 text-[12px] shadow-card">
       <div className="tabular-nums text-ink-sub">{p.full}</div>
