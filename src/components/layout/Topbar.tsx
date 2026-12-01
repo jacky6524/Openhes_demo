@@ -3,11 +3,13 @@ import { ChevronDown, ChevronRight, UserCircle2, Settings, LogOut, PanelLeft, Ch
 import {
   useCaseFilter,
   caseFilterLabel,
+  caseFilterSummary,
   getFilterSnapshot,
   CASES,
   CASE_COUNTY_MAP,
   COUNTY_NAME_MAP,
 } from '@/store/useCaseFilter'
+import { useNav } from '@/store/useNav'
 import { ProfileModal } from '@/components/layout/ProfileModal'
 
 /*
@@ -15,10 +17,13 @@ import { ProfileModal } from '@/components/layout/ProfileModal'
  * （直接顯示已選案別全名）；「帳號」點開個人資料維護。
  * 2026-11-17 同步正式機系統總覽截圖：加回「設定」（demo 無功能）；案別未選時顯示「全部」，
  * 按鈕改為品牌淡粉底、無框，已選文字用品牌紅。
+ * 2026-12-01 調整：案別與縣市篩選僅控制「系統總覽」與「DCU總覽」，只在該兩頁顯示下拉。
  */
 
 export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const [profile, setProfile] = useState(false)
+  const view = useNav((s) => s.view)
+  const showCaseFilter = view === 'overview' || view === 'warroom'
   return (
     <header className="h-14 shrink-0 bg-chrome shadow-[0_1px_4px_rgba(120,60,70,0.12)] relative z-10 flex items-center px-4 gap-3">
       {/* sidebar collapse toggle */}
@@ -33,8 +38,8 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
 
       <span className="text-[17px] font-bold text-ink">OpenHES</span>
 
-      {/* 案別下拉 — logo 右側，直接顯示已選案別 */}
-      <CaseDropdown />
+      {/* 案別下拉 — 僅於系統總覽、DCU總覽顯示 */}
+      {showCaseFilter && <CaseDropdown />}
 
       <div className="flex-1" />
 
@@ -79,22 +84,42 @@ function CaseDropdown() {
 
   const label = caseFilterLabel(selectedCountiesByCase)
   const snapshot = getFilterSnapshot(selectedCountiesByCase)
+  const summaryRows = caseFilterSummary(selectedCountiesByCase)
+  const showSummaryTip = !open && !snapshot.isAllSelected && !snapshot.isEmpty
   const activeCase = CASES.find((c) => c.id === activeCaseId) ?? CASES[0]
   const activeCaseAllCounties = CASE_COUNTY_MAP[activeCase.id] ?? []
   const activeCasePicked = selectedCountiesByCase[activeCase.id] ?? new Set<string>()
   const activeCaseAllOn = activeCaseAllCounties.length > 0 && activeCasePicked.size === activeCaseAllCounties.length
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div ref={ref} className="relative shrink-0 group">
       <button
         onClick={() => setOpen((o) => !o)}
         className="ml-2 flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-soft px-3 py-1.5 text-sm hover:bg-brand-soft-hover"
       >
         <span className="text-ink-sub">案別</span>
-        {/* 已選案別完整顯示，不截斷（業主 2026-11-06） */}
         <span className="text-brand font-semibold whitespace-nowrap">{label}</span>
         <ChevronDown size={15} className={`text-brand transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
+
+      {/* 關閉狀態下，若有套用篩選則滑過按鈕浮出完整已選明細 */}
+      {showSummaryTip && (
+        <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-2 top-full mt-1.5 z-40 w-[340px] rounded-xl bg-surface border border-border shadow-card p-3">
+          <div className="text-[11px] font-medium text-ink-mut mb-1.5">
+            目前已套用篩選（{snapshot.selectedCaseCount} 案・{snapshot.activeCounties.size} 縣市）
+          </div>
+          <div className="flex flex-col gap-1.5 max-h-[240px] overflow-y-auto">
+            {summaryRows.map((row) => (
+              <div key={row.id} className="flex items-start gap-2 text-[12px] leading-snug">
+                <span className="font-semibold text-ink shrink-0">{row.caseText}</span>
+                <span className={row.isFull ? 'text-ink-mut' : 'text-brand font-medium'}>
+                  {row.countyText}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {open && (
         <div className="absolute left-0 top-full mt-1.5 z-40 w-[496px] rounded-xl bg-surface border border-border shadow-card overflow-hidden">
@@ -126,8 +151,11 @@ function CaseDropdown() {
           {/* 雙欄主體：左欄案別 ｜ 右欄該案別涵蓋縣市 */}
           <div className="flex min-h-[230px]">
             {/* 左欄：案別 */}
-            <div className="w-[236px] shrink-0 border-r border-divider py-1">
-              <div className="px-3 py-1 text-[11px] font-medium text-ink-mut">案別（點擊檢視涵蓋縣市）</div>
+            <div className="w-[236px] shrink-0 border-r border-divider flex flex-col">
+              <div className="px-3 py-1.5 text-[11px] font-medium text-ink-mut border-b border-divider/60 bg-inset/20">
+                案別（點擊檢視涵蓋縣市）
+              </div>
+              <div className="py-1 overflow-y-auto max-h-[240px]">
               {CASES.map((c) => {
                 const allCounties = CASE_COUNTY_MAP[c.id] ?? []
                 const pickedCount = selectedCountiesByCase[c.id]?.size ?? 0
@@ -195,6 +223,7 @@ function CaseDropdown() {
                   </div>
                 )
               })}
+              </div>
             </div>
 
             {/* 右欄：該案別涵蓋的縣市勾選 */}

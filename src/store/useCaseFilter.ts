@@ -219,30 +219,61 @@ export function caseLabel(selected: Set<string>): string {
 }
 
 /**
- * 含縣市明細的頂欄案別顯示文字：
+ * 含縣市明細的頂欄案別精簡顯示文字（避免多案別撐爆 Header）：
  * - 全部案別與縣市皆勾選（或全部清空）→ '全部'
- * - 單一案別且只勾選 1～2 個縣市 → '一案(106-FET) · 台北市、新北市'
- * - 部分勾選縣市 → 附帶該案已選縣市數，如 '一案(106-FET) · 3/5縣市'
+ * - 單一案別全縣市 → '一案(106-FET)'
+ * - 單一案別部分縣市（1～2 縣市）→ '一案(106-FET) · 台北市、新北市'
+ * - 單一案別部分縣市（3+ 縣市）→ '一案(106-FET) · 3/5 縣市'
+ * - 複選 2 案以上 → '已選 X 案 · Y 縣市'（不論幾案都不會超長）
  */
 export function caseFilterLabel(byCase: SelectedCountiesByCase): string {
-  const { isAllSelected, isEmpty } = getFilterSnapshot(byCase)
+  const { isAllSelected, isEmpty, activeCounties } = getFilterSnapshot(byCase)
   if (isAllSelected || isEmpty) return '全部'
 
   const activeCases = CASES.filter((c) => (byCase[c.id]?.size ?? 0) > 0)
-  return activeCases
-    .map((c) => {
-      const all = CASE_COUNTY_MAP[c.id] ?? []
-      const picked = byCase[c.id] ?? new Set<string>()
-      const base = caseFullName(c)
-      if (picked.size === all.length) return base
-      if (activeCases.length === 1 && picked.size <= 2) {
-        const names = all
+  if (activeCases.length === 1) {
+    const c = activeCases[0]
+    const all = CASE_COUNTY_MAP[c.id] ?? []
+    const picked = byCase[c.id] ?? new Set<string>()
+    const base = caseFullName(c)
+    if (picked.size === all.length) return base
+    if (picked.size <= 2) {
+      const names = all
+        .filter((cid) => picked.has(cid))
+        .map((cid) => COUNTY_NAME_MAP[cid] ?? cid)
+        .join('、')
+      return `${base} · ${names}`
+    }
+    return `${base} · ${picked.size}/${all.length} 縣市`
+  }
+
+  return `已選 ${activeCases.length} 案 · ${activeCounties.size} 縣市`
+}
+
+export interface CaseFilterSummaryRow {
+  id: string
+  caseText: string
+  countyText: string
+  isFull: boolean
+}
+
+/** 供 Header 滑過提示卡片使用的逐案明細 */
+export function caseFilterSummary(byCase: SelectedCountiesByCase): CaseFilterSummaryRow[] {
+  return CASES.filter((c) => (byCase[c.id]?.size ?? 0) > 0).map((c) => {
+    const all = CASE_COUNTY_MAP[c.id] ?? []
+    const picked = byCase[c.id] ?? new Set<string>()
+    const isFull = picked.size === all.length
+    const countyText = isFull
+      ? `全縣市 (${all.length})`
+      : all
           .filter((cid) => picked.has(cid))
           .map((cid) => COUNTY_NAME_MAP[cid] ?? cid)
           .join('、')
-        return `${base} · ${names}`
-      }
-      return `${base}(${picked.size}/${all.length}縣市)`
-    })
-    .join('、')
+    return {
+      id: c.id,
+      caseText: caseFullName(c),
+      countyText,
+      isFull,
+    }
+  })
 }
