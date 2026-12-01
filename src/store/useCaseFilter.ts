@@ -41,26 +41,171 @@ export const CASE_COUNTY_MAP: Record<string, string[]> = {
   case5: ['TPE', 'NTPC', 'TYC', 'TCH', 'TNN', 'KHH'],
 }
 
+/** 縣市代碼 → 顯示名稱對照表 */
+export const COUNTY_NAME_MAP: Record<string, string> = {
+  TPE: '台北市',
+  NTPC: '新北市',
+  KEE: '基隆市',
+  TYC: '桃園市',
+  HSC: '新竹市',
+  HSCC: '新竹縣',
+  MIA: '苗栗縣',
+  TCH: '台中市',
+  CHA: '彰化縣',
+  NTO: '南投縣',
+  YUN: '雲林縣',
+  CYI: '嘉義市',
+  CYC: '嘉義縣',
+  TNN: '台南市',
+  KHH: '高雄市',
+  PIF: '屏東縣',
+  ILA: '宜蘭縣',
+  HUA: '花蓮縣',
+  TTT: '台東縣',
+  PEH: '澎湖縣',
+  KMN: '金門縣',
+  LJU: '連江縣',
+}
+
 /** 完整顯示名，例如 二案(108-FET) */
 export const caseFullName = (c: CaseDef) => `${c.name}(${c.code}-${c.vendor})`
 
+export type SelectedCountiesByCase = Record<string, Set<string>>
+
+function createAllCountiesByCase(): SelectedCountiesByCase {
+  const map: SelectedCountiesByCase = {}
+  for (const c of CASES) {
+    map[c.id] = new Set(CASE_COUNTY_MAP[c.id] ?? [])
+  }
+  return map
+}
+
+function createEmptyCountiesByCase(): SelectedCountiesByCase {
+  const map: SelectedCountiesByCase = {}
+  for (const c of CASES) {
+    map[c.id] = new Set<string>()
+  }
+  return map
+}
+
+function deriveSelectedCases(byCase: SelectedCountiesByCase): Set<string> {
+  const next = new Set<string>()
+  for (const c of CASES) {
+    if ((byCase[c.id]?.size ?? 0) > 0) next.add(c.id)
+  }
+  return next
+}
+
+export function getFilterSnapshot(byCase: SelectedCountiesByCase) {
+  const activeCounties = new Set<string>()
+  let totalSelectedSlots = 0
+  let totalPossibleSlots = 0
+  let selectedCaseCount = 0
+
+  for (const c of CASES) {
+    const all = CASE_COUNTY_MAP[c.id] ?? []
+    const picked = byCase[c.id]
+    totalPossibleSlots += all.length
+    if (picked && picked.size > 0) {
+      selectedCaseCount += 1
+      totalSelectedSlots += picked.size
+      picked.forEach((cid) => activeCounties.add(cid))
+    }
+  }
+
+  return {
+    activeCounties,
+    selectedCaseCount,
+    totalSelectedSlots,
+    totalPossibleSlots,
+    isAllSelected: totalSelectedSlots === totalPossibleSlots,
+    isEmpty: totalSelectedSlots === 0,
+  }
+}
+
 interface CaseFilterState {
+  /** 至少勾選一個縣市的案別集合 */
   selected: Set<string>
+  /** 各案別底下目前勾選的縣市集合（每個案別涵蓋的縣市不同） */
+  selectedCountiesByCase: SelectedCountiesByCase
+  /** 切換整個案別：若已全選該案縣市則清空，否則全選該案所有縣市 */
   toggle: (id: string) => void
+  /** 切換特定案別底下的單一縣市 */
+  toggleCounty: (caseId: string, countyId: string) => void
+  /** 設定特定案別底下的縣市勾選 */
+  setCaseCounties: (caseId: string, countyIds: Iterable<string>) => void
   setSelected: (selected: Set<string>) => void
+  selectAll: () => void
+  clearAll: () => void
   clear: () => void
 }
 
 export const useCaseFilter = create<CaseFilterState>((set) => ({
   selected: new Set<string>(CASES.map((c) => c.id)), // 預設全部案別皆勾選（全部）
+  selectedCountiesByCase: createAllCountiesByCase(),
   toggle: (id) =>
     set((s) => {
-      const next = new Set(s.selected)
-      next.has(id) ? next.delete(id) : next.add(id)
-      return { selected: next }
+      const all = CASE_COUNTY_MAP[id] ?? []
+      const cur = s.selectedCountiesByCase[id] ?? new Set<string>()
+      const nextByCase: SelectedCountiesByCase = {
+        ...s.selectedCountiesByCase,
+        [id]: cur.size === all.length ? new Set<string>() : new Set<string>(all),
+      }
+      return {
+        selectedCountiesByCase: nextByCase,
+        selected: deriveSelectedCases(nextByCase),
+      }
     }),
-  setSelected: (selected) => set({ selected: new Set(selected) }),
-  clear: () => set({ selected: new Set<string>(CASES.map((c) => c.id)) }),
+  toggleCounty: (caseId, countyId) =>
+    set((s) => {
+      const cur = new Set(s.selectedCountiesByCase[caseId] ?? [])
+      if (cur.has(countyId)) cur.delete(countyId)
+      else cur.add(countyId)
+      const nextByCase: SelectedCountiesByCase = {
+        ...s.selectedCountiesByCase,
+        [caseId]: cur,
+      }
+      return {
+        selectedCountiesByCase: nextByCase,
+        selected: deriveSelectedCases(nextByCase),
+      }
+    }),
+  setCaseCounties: (caseId, countyIds) =>
+    set((s) => {
+      const nextByCase: SelectedCountiesByCase = {
+        ...s.selectedCountiesByCase,
+        [caseId]: new Set<string>(countyIds),
+      }
+      return {
+        selectedCountiesByCase: nextByCase,
+        selected: deriveSelectedCases(nextByCase),
+      }
+    }),
+  setSelected: (selected) => {
+    const nextByCase: SelectedCountiesByCase = {}
+    for (const c of CASES) {
+      nextByCase[c.id] = selected.has(c.id) ? new Set(CASE_COUNTY_MAP[c.id] ?? []) : new Set<string>()
+    }
+    set({
+      selectedCountiesByCase: nextByCase,
+      selected: deriveSelectedCases(nextByCase),
+    })
+  },
+  selectAll: () =>
+    set({
+      selected: new Set<string>(CASES.map((c) => c.id)),
+      selectedCountiesByCase: createAllCountiesByCase(),
+    }),
+  clearAll: () =>
+    set({
+      selected: new Set<string>(),
+      selectedCountiesByCase: createEmptyCountiesByCase(),
+    }),
+  clear: () =>
+    set({
+      selected: new Set<string>(CASES.map((c) => c.id)),
+      selectedCountiesByCase: createAllCountiesByCase(),
+    }),
 }))
 
 /**
@@ -71,4 +216,33 @@ export const useCaseFilter = create<CaseFilterState>((set) => ({
 export function caseLabel(selected: Set<string>): string {
   if (selected.size === 0 || selected.size === CASES.length) return '全部'
   return CASES.filter((c) => selected.has(c.id)).map(caseFullName).join('、')
+}
+
+/**
+ * 含縣市明細的頂欄案別顯示文字：
+ * - 全部案別與縣市皆勾選（或全部清空）→ '全部'
+ * - 單一案別且只勾選 1～2 個縣市 → '一案(106-FET) · 台北市、新北市'
+ * - 部分勾選縣市 → 附帶該案已選縣市數，如 '一案(106-FET) · 3/5縣市'
+ */
+export function caseFilterLabel(byCase: SelectedCountiesByCase): string {
+  const { isAllSelected, isEmpty } = getFilterSnapshot(byCase)
+  if (isAllSelected || isEmpty) return '全部'
+
+  const activeCases = CASES.filter((c) => (byCase[c.id]?.size ?? 0) > 0)
+  return activeCases
+    .map((c) => {
+      const all = CASE_COUNTY_MAP[c.id] ?? []
+      const picked = byCase[c.id] ?? new Set<string>()
+      const base = caseFullName(c)
+      if (picked.size === all.length) return base
+      if (activeCases.length === 1 && picked.size <= 2) {
+        const names = all
+          .filter((cid) => picked.has(cid))
+          .map((cid) => COUNTY_NAME_MAP[cid] ?? cid)
+          .join('、')
+        return `${base} · ${names}`
+      }
+      return `${base}(${picked.size}/${all.length}縣市)`
+    })
+    .join('、')
 }

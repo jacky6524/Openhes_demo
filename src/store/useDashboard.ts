@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { MetricKey, RegionNode } from '@/types'
 import { TAIWAN, getById, updateTaiwanTree } from '@/data/mockData'
-import { useCaseFilter } from '@/store/useCaseFilter'
+import { useCaseFilter, type SelectedCountiesByCase } from '@/store/useCaseFilter'
 
 interface DashboardState {
   selectedKpi: MetricKey // active KPI → map colour + shared card (default 'lp')
@@ -14,7 +14,7 @@ interface DashboardState {
   jumpTo: (index: number) => void // breadcrumb cross-level jump
   openDrawer: (node: RegionNode) => void
   closeDrawer: () => void
-  setCaseFilter: (cases: Set<string>) => void
+  setCaseFilter: (countiesByCase: SelectedCountiesByCase) => void
 }
 
 export const useDashboard = create<DashboardState>((set, get) => ({
@@ -55,8 +55,8 @@ export const useDashboard = create<DashboardState>((set, get) => ({
   openDrawer: (node) => set({ drawerRegion: getById(node.id) ?? node }),
   closeDrawer: () => set({ drawerRegion: null }),
 
-  setCaseFilter: (cases) => {
-    const { root, index } = updateTaiwanTree(cases)
+  setCaseFilter: (countiesByCase) => {
+    const { root, index } = updateTaiwanTree(countiesByCase)
     const currentPath = get().drillPath
     let newPath: RegionNode[] = [root]
     if (currentPath.length > 1) {
@@ -84,9 +84,9 @@ export const useDashboard = create<DashboardState>((set, get) => ({
   },
 }))
 
-// 監聽案別切換，同步更新系統總覽資料樹
+// 監聽案別與縣市切換，同步更新系統總覽資料樹
 useCaseFilter.subscribe((state) => {
-  useDashboard.getState().setCaseFilter(state.selected)
+  useDashboard.getState().setCaseFilter(state.selectedCountiesByCase)
 })
 
 /* selectors */

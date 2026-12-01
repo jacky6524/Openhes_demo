@@ -2,7 +2,12 @@ import type { RegionNode, RegionMetrics } from '@/types'
 import { rollup, round2 } from '@/lib/aggregate'
 import { overallHealth } from '@/lib/health'
 import { townRoster } from '@/data/geo/geo'
-import { CASES, CASE_COUNTY_MAP } from '@/store/useCaseFilter'
+import {
+  CASES,
+  CASE_COUNTY_MAP,
+  getFilterSnapshot,
+  type SelectedCountiesByCase,
+} from '@/store/useCaseFilter'
 
 /* ---------- seeded PRNG (deterministic mock) ---------- */
 function mulberry32(seed: number) {
@@ -142,7 +147,7 @@ function finalize(node: RegionNode): RegionNode {
    township roster (id = TOWNCODE) so the region tree and the map geographies
    share keys. 行政區 is the deepest level — no 村里 drill-down; clicking one
    opens the meter-detail drawer. */
-function buildCounty(c: (typeof COUNTIES)[number], isDeployed: boolean): RegionNode {
+function buildCounty(c: (typeof COUNTIES)[number], isDeployed: boolean, weight = 1): RegionNode {
   const r = mulberry32(hashStr(c.id))
   const roster = townRoster(c.name)
   const towns =
@@ -159,10 +164,10 @@ function buildCounty(c: (typeof COUNTIES)[number], isDeployed: boolean): RegionN
     // 行政區 is a leaf — its meter count is the county's share ± variance.
     // 未部署縣市其行政區全無電表；已部署縣市中亦保留少數 (~8%) 尚未佈建的行政區,
     // 讓「無智慧電表」在下鑽層級也看得到區分。
-    const undeployedDistrict = !isDeployed || rd() < 0.08
+    const undeployedDistrict = !isDeployed || weight <= 0 || rd() < 0.08
     const dMeters = undeployedDistrict
       ? 0
-      : Math.max(300, Math.round((c.meters / towns.length) * (0.6 + rd() * 0.8)))
+      : Math.max(100, Math.round(((c.meters * weight) / towns.length) * (0.6 + rd() * 0.8)))
     return {
       id: dId,
       name: town.name,
@@ -186,28 +191,43 @@ function buildCounty(c: (typeof COUNTIES)[number], isDeployed: boolean): RegionN
 
 /* ---------- public tree + helpers ---------- */
 
-export function buildTaiwanTree(selectedCases?: Set<string>): {
+/** 各縣市橫跨的總案別數，用於跨案別縣市的比例縮放 */
+const TOTAL_CASES_BY_COUNTY: Record<string, number> = {}
+for (const c of CASES) {
+  for (const cid of CASE_COUNTY_MAP[c.id] ?? []) {
+    TOTAL_CASES_BY_COUNTY[cid] = (TOTAL_CASES_BY_COUNTY[cid] ?? 0) + 1
+  }
+}
+
+export function buildTaiwanTree(selectedCountiesByCase?: SelectedCountiesByCase): {
   root: RegionNode
   index: Record<string, RegionNode>
   countyNodes: RegionNode[]
 } {
-  const hasFilter = !!(selectedCases && selectedCases.size > 0 && selectedCases.size < CASES.length)
-  const activeCounties = new Set<string>()
-  if (hasFilter && selectedCases) {
-    selectedCases.forEach((cid) => {
-      CASE_COUNTY_MAP[cid]?.forEach((id) => activeCounties.add(id))
-    })
+  const snapshot = selectedCountiesByCase ? getFilterSnapshot(selectedCountiesByCase) : null
+  const hasFilter = !!(snapshot && !snapshot.isAllSelected && !snapshot.isEmpty)
+
+  const checkedCasesByCounty: Record<string, number> = {}
+  if (hasFilter && selectedCountiesByCase) {
+    for (const c of CASES) {
+      selectedCountiesByCase[c.id]?.forEach((cid) => {
+        checkedCasesByCounty[cid] = (checkedCasesByCounty[cid] ?? 0) + 1
+      })
+    }
   }
 
-  const isCountyDeployed = (c: (typeof COUNTIES)[number]) => {
+  const counties = COUNTIES.map((c) => {
     if (!hasFilter) {
       // 未篩選或全選：依預設（TTT 台東為未部署）
-      return c.deployed !== false
+      return buildCounty(c, c.deployed !== false, 1)
     }
-    return activeCounties.has(c.id)
-  }
-
-  const counties = COUNTIES.map((c) => buildCounty(c, isCountyDeployed(c)))
+    const checkedCount = checkedCasesByCounty[c.id] ?? 0
+    if (checkedCount <= 0) {
+      return buildCounty(c, false, 0)
+    }
+    const totalCount = TOTAL_CASES_BY_COUNTY[c.id] ?? 1
+    return buildCounty(c, true, checkedCount / totalCount)
+  })
   const root = finalize({
     id: 'TW',
     name: '全台',
@@ -233,9 +253,9 @@ let currentIndex: Record<string, RegionNode> = initialTree.index
 export const TAIWAN: RegionNode = initialTree.root
 export const COUNTY_NODES: RegionNode[] = initialTree.countyNodes
 
-/** 依目前套用的案別動態重算全台樹與索引 */
-export function updateTaiwanTree(selectedCases?: Set<string>) {
-  const next = buildTaiwanTree(selectedCases)
+/** 依目前套用的案別與縣市動態重算全台樹與索引 */
+export function updateTaiwanTree(selectedCountiesByCase?: SelectedCountiesByCase) {
+  const next = buildTaiwanTree(selectedCountiesByCase)
   currentIndex = next.index
   return next
 }
