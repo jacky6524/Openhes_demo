@@ -5,7 +5,7 @@ import { PageTitle } from '@/components/shared/PageTitle'
 import { PillTabs } from '@/components/shared/PillTabs'
 import { TargetSearchMulti, parseTargets, type TargetMode } from '@/components/shared/TargetSearch'
 import { Field, GroupSelect, QueryButtons, RangeInput } from '@/components/shared/QueryFields'
-import { ReuploadPanel } from '@/components/mdms/ReuploadPanel'
+import { ReuploadPanel, type UploadedRecord } from '@/components/mdms/ReuploadPanel'
 import { XmlDownloadPanel } from '@/components/mdms/XmlDownloadPanel'
 import {
   DASH_KEYS, DASH_COLOR, MDMS_TYPES, dashPoints, fmtStamp, parseLocal,
@@ -48,9 +48,11 @@ export function MdmsUpload() {
   const [draft, setDraft] = useState<Applied>(DEFAULT)
   const [applied, setApplied] = useState<Applied>(DEFAULT)
   const [tab, setTab] = useState<Tab>('ALL')
+  const [uploadedRecords, setUploadedRecords] = useState<UploadedRecord[]>([])
   const set = <K extends keyof Applied>(k: K, v: Applied[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const search = () => setApplied(draft)
   const clear = () => { setDraft(DEFAULT); setApplied(DEFAULT) }
+  const handleUploaded = (rec: UploadedRecord) => setUploadedRecords((prev) => [...prev, rec])
 
   // 三種類型 → 區間內各點（舊→新）。起訖顛倒時自動對調
   const series = useMemo(() => {
@@ -99,8 +101,8 @@ export function MdmsUpload() {
 
         {/* ── 右：上拋操作 ＋ 下載XML ── */}
         <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto pr-0.5">
-          <ReuploadPanel typeKey={tab} from={applied.from} to={applied.to} />
-          <XmlDownloadPanel typeKey={tab} from={applied.from} to={applied.to} />
+          <ReuploadPanel typeKey={tab} from={applied.from} to={applied.to} onUploaded={handleUploaded} />
+          <XmlDownloadPanel typeKey={tab} from={applied.from} to={applied.to} uploadedRecords={uploadedRecords} />
         </div>
       </div>
     </div>

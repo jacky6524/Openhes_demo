@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleCheck } from 'lucide-react'
 import { Field, GroupSelect, MultiSelect, RangeInput } from '@/components/shared/QueryFields'
 import { TargetSearchMulti, parseTargets, TARGET_MODES, type TargetMode } from '@/components/shared/TargetSearch'
+import { appMessage } from '@/components/shared/MessageHost'
 import { status as statusTok } from '@/tokens'
 import { hashStr } from '@/data/readTasks'
 import { MDMS_TYPES, buckets, parseLocal, type MdmsKey } from '@/data/mdmsUpload'
@@ -21,7 +21,23 @@ const fmtN = (n: number) => n.toLocaleString('en-US')
 
 interface Found { slots: number; pending: number; who: string }
 
-export function ReuploadPanel({ typeKey, from: from0, to: to0 }: { typeKey: MdmsKey | 'ALL'; from: string; to: string }) {
+export interface UploadedRecord {
+  types: MdmsKey[]
+  fromMs: number
+  toMs: number
+}
+
+export function ReuploadPanel({
+  typeKey,
+  from: from0,
+  to: to0,
+  onUploaded,
+}: {
+  typeKey: MdmsKey | 'ALL'
+  from: string
+  to: string
+  onUploaded?: (rec: UploadedRecord) => void
+}) {
   const initTypes = typeKey === 'ALL' ? (['LP', 'MN', 'ALT'] as MdmsKey[]) : [typeKey]
   const [types, setTypes] = useState<MdmsKey[]>(initTypes)
   const [mode, setMode] = useState<TargetMode>('meterNo')
@@ -29,7 +45,6 @@ export function ReuploadPanel({ typeKey, from: from0, to: to0 }: { typeKey: Mdms
   const [group, setGroup] = useState('')
   const [range, setRange] = useState({ from: from0, to: to0 })
   const [found, setFound] = useState<Found | null>(null)
-  const [done, setDone] = useState('')
 
   // 左側切頁籤 → 資料類型跟著換；左側重新搜尋 → 區間跟著換
   useEffect(() => {
@@ -39,7 +54,7 @@ export function ReuploadPanel({ typeKey, from: from0, to: to0 }: { typeKey: Mdms
   useEffect(() => { setRange({ from: from0, to: to0 }); setFound(null) }, [from0, to0])
 
   const selectedDefs = useMemo(() => MDMS_TYPES.filter((t) => types.includes(t.key)), [types])
-  const touched = () => { setFound(null); setDone('') }
+  const touched = () => { setFound(null) }
 
   const clear = () => {
     setMode('meterNo')
@@ -53,10 +68,13 @@ export function ReuploadPanel({ typeKey, from: from0, to: to0 }: { typeKey: Mdms
   /** 第一下：算未上拋筆數、進入確認；第二下：送出 */
   const run = () => {
     if (types.length === 0) return
-    const typesLabel = selectedDefs.map((t) => t.label).join('、')
     if (found) {
       if (!found.pending) return
-      setDone(`已送出重新上拋：${typesLabel}・${found.who}，${fmtN(found.pending)} 筆。上拋完成後，左側卡片與趨勢會更新。`)
+      const a = parseLocal(range.from) ?? 0
+      const b = parseLocal(range.to) ?? 0
+      const [fromMs, toMs] = a <= b ? [a, b] : [b, a]
+      onUploaded?.({ types: [...types], fromMs, toMs })
+      appMessage.success(`已送出上拋（共 ${fmtN(found.pending)} 筆），完成後可下載 XML`)
       setFound(null)
       return
     }
@@ -84,7 +102,6 @@ export function ReuploadPanel({ typeKey, from: from0, to: to0 }: { typeKey: Mdms
     const modeLabel = TARGET_MODES.find((m) => m.key === mode)!.label
     const who = !count ? '全部電表' : mode === 'group' ? `群組「${group.split(':')[1]}」（${count} 顆電表）` : `${count} 個${modeLabel}`
     setFound({ slots: maxSlots, pending: totalPending, who })
-    setDone('')
   }
 
   const confirming = !!found && found.pending > 0
@@ -143,7 +160,7 @@ export function ReuploadPanel({ typeKey, from: from0, to: to0 }: { typeKey: Mdms
           </button>
         </div>
 
-        {/* 結果：算完筆數（等確認）或送出後 */}
+        {/* 結果：算完筆數（等確認） */}
         {found && (
           <div className="rounded-lg bg-inset px-2.5 py-1.5 text-[12px] leading-relaxed text-ink-sub break-words">
             <div className="font-semibold text-ink">
@@ -160,12 +177,6 @@ export function ReuploadPanel({ typeKey, from: from0, to: to0 }: { typeKey: Mdms
             ) : (
               <span className="font-semibold" style={{ color: statusTok.normal.fg }}>全部已上拋，不需重新上拋</span>
             )}
-          </div>
-        )}
-        {done && (
-          <div className="flex items-start gap-1.5 rounded-lg bg-success-soft/60 px-2.5 py-1.5 text-[12px] font-medium leading-relaxed break-words" style={{ color: statusTok.normal.fg }}>
-            <CircleCheck size={15} className="mt-0.5 shrink-0" />
-            <span className="flex-1">{done}</span>
           </div>
         )}
       </div>
