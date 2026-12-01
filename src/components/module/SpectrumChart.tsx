@@ -313,9 +313,6 @@ export function SpectrumChart({ rows, focus, highlight, onHover, selected, onSel
                         <span>{r.lane}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-inset px-1.5 py-0.5 text-[11px] font-medium text-ink-sub">
-                          {r.cases.join('/')}
-                        </span>
                         <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-brand">
                           HES: {r.hes}
                         </span>
