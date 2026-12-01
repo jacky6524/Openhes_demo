@@ -3,7 +3,6 @@ import { ChevronDown, ChevronRight, UserCircle2, Settings, LogOut, PanelLeft, Ch
 import {
   useCaseFilter,
   caseFilterLabel,
-  caseFilterSummary,
   getFilterSnapshot,
   CASES,
   CASE_COUNTY_MAP,
@@ -84,15 +83,13 @@ function CaseDropdown() {
 
   const label = caseFilterLabel(selectedCountiesByCase)
   const snapshot = getFilterSnapshot(selectedCountiesByCase)
-  const summaryRows = caseFilterSummary(selectedCountiesByCase)
-  const showSummaryTip = !open && !snapshot.isAllSelected && !snapshot.isEmpty
   const activeCase = CASES.find((c) => c.id === activeCaseId) ?? CASES[0]
   const activeCaseAllCounties = CASE_COUNTY_MAP[activeCase.id] ?? []
   const activeCasePicked = selectedCountiesByCase[activeCase.id] ?? new Set<string>()
   const activeCaseAllOn = activeCaseAllCounties.length > 0 && activeCasePicked.size === activeCaseAllCounties.length
 
   return (
-    <div ref={ref} className="relative shrink-0 group">
+    <div ref={ref} className="relative shrink-0">
       <button
         onClick={() => setOpen((o) => !o)}
         className="ml-2 flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-soft px-3 py-1.5 text-sm hover:bg-brand-soft-hover"
@@ -101,25 +98,6 @@ function CaseDropdown() {
         <span className="text-brand font-semibold whitespace-nowrap">{label}</span>
         <ChevronDown size={15} className={`text-brand transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-
-      {/* 關閉狀態下，若有套用篩選則滑過按鈕浮出完整已選明細 */}
-      {showSummaryTip && (
-        <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-2 top-full mt-1.5 z-40 w-[340px] rounded-xl bg-surface border border-border shadow-card p-3">
-          <div className="text-[11px] font-medium text-ink-mut mb-1.5">
-            目前已套用篩選（{snapshot.selectedCaseCount} 案・{snapshot.activeCounties.size} 縣市）
-          </div>
-          <div className="flex flex-col gap-1.5 max-h-[240px] overflow-y-auto">
-            {summaryRows.map((row) => (
-              <div key={row.id} className="flex items-start gap-2 text-[12px] leading-snug">
-                <span className="font-semibold text-ink shrink-0">{row.caseText}</span>
-                <span className={row.isFull ? 'text-ink-mut' : 'text-brand font-medium'}>
-                  {row.countyText}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {open && (
         <div className="absolute left-0 top-full mt-1.5 z-40 w-[496px] rounded-xl bg-surface border border-border shadow-card overflow-hidden">

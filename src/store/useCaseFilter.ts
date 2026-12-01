@@ -249,31 +249,3 @@ export function caseFilterLabel(byCase: SelectedCountiesByCase): string {
 
   return `已選 ${activeCases.length} 案 · ${activeCounties.size} 縣市`
 }
-
-export interface CaseFilterSummaryRow {
-  id: string
-  caseText: string
-  countyText: string
-  isFull: boolean
-}
-
-/** 供 Header 滑過提示卡片使用的逐案明細 */
-export function caseFilterSummary(byCase: SelectedCountiesByCase): CaseFilterSummaryRow[] {
-  return CASES.filter((c) => (byCase[c.id]?.size ?? 0) > 0).map((c) => {
-    const all = CASE_COUNTY_MAP[c.id] ?? []
-    const picked = byCase[c.id] ?? new Set<string>()
-    const isFull = picked.size === all.length
-    const countyText = isFull
-      ? `全縣市 (${all.length})`
-      : all
-          .filter((cid) => picked.has(cid))
-          .map((cid) => COUNTY_NAME_MAP[cid] ?? cid)
-          .join('、')
-    return {
-      id: c.id,
-      caseText: caseFullName(c),
-      countyText,
-      isFull,
-    }
-  })
-}
