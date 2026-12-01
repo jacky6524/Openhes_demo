@@ -206,7 +206,7 @@ export function DeviceGroups() {
               </div>
 
               <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-                <table className="w-full text-[13px] border-collapse">
+                <table className="w-full text-[14px] border-collapse">
                   <thead>
                     <tr className="text-ink-sub">
                       <Th className="sticky top-0 z-10 w-[44px] bg-inset">
