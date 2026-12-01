@@ -151,7 +151,7 @@ function MeterResult({ m }: { m: MeterListRow }) {
       </Card>
       <div className="grid min-h-[320px] flex-1 grid-cols-2 gap-3">
         <SortTable title="連線紀錄" hint="近 24 小時" fill columns={['連線日期', '訊號強度']} sortable={[]} rows={connRows(hours, sigThreshold)} empty={`近 24 小時沒有連線紀錄（最後回報 ${stamp}）`} />
-        <ReadRateCard hours={hours} lastStamp={stamp} meterNo={m.meterNo} />
+        <ReadRateCard hours={hours} lastStamp={stamp} />
       </div>
     </>
   )
@@ -311,50 +311,16 @@ const RATE_SERIES = [
 
 const fmtPct = (n: number | null) => (n === null ? '--' : `${n % 1 ? n.toFixed(1) : n}%`)
 
-interface MidnightRecord {
-  id: string
-  time: string
-  type: '定時凍結' | '自動補抄' | '手動讀取'
-  status: '成功' | '缺漏'
-  rate: string
-}
-
-function getMidnightRecords(meterNo?: string): MidnightRecord[] {
-  const seed = meterNo ? seedOf(meterNo) : 7
-  // 某些表有補抄情境（示範可能有多於一筆資料）：
-  if (seed % 3 === 0) {
-    return [
-      { id: '1', time: '2025/01/01 00:00', type: '定時凍結', status: '缺漏', rate: '0%' },
-      { id: '2', time: '2025/01/01 03:22', type: '自動補抄', status: '成功', rate: '100%' },
-    ]
-  }
-  // 一般正常 1 筆：
-  return [
-    { id: '1', time: '2025/01/01 00:00', type: '定時凍結', status: '成功', rate: '100%' },
-  ]
-}
-
 function ReadRateCard({
   hours,
   lastStamp,
-  meterNo,
 }: {
   hours: HourPoint[]
   lastStamp: string
-  meterNo?: string
 }) {
   const [focus, setFocus] = useState<ChartKey | null>(null)
   /** 近 24 小時完全沒有連線（斷線很久的表）：讀表率全是 0，線會貼在底部看不出來 → 疊一層說明 */
   const silent = hours.every((h) => h.v === null)
-
-  const mnRecords = useMemo(() => {
-    if (silent) {
-      return [
-        { id: '1', time: '2025/01/01 00:00', type: '定時凍結' as const, status: '缺漏' as const, rate: '0%' },
-      ]
-    }
-    return getMidnightRecords(meterNo)
-  }, [meterNo, silent])
 
   // 24 小時合計：實收 / 應收
   const total = useMemo(
@@ -373,6 +339,7 @@ function ReadRateCard({
 
   const lpTotal = total.find((t) => t.key === 'lp')!
   const altTotal = total.find((t) => t.key === 'alt')!
+  const mnTotal = total.find((t) => t.key === 'midnight')!
 
   return (
     <div className="flex min-h-0 flex-1 flex-col rounded-card border border-border bg-surface p-4 shadow-card">
@@ -396,174 +363,141 @@ function ReadRateCard({
         </span>
       </div>
 
-      {/* 左右分區：左側【LP / ALT 時序折線區塊】，右側【MN 午夜資料條列區塊】 */}
-      <div className="mt-3 flex flex-1 min-h-[220px] gap-4">
-        {/* ─── 左側：LP / ALT 兩張切換卡 + 24小時折線圖 ─── */}
-        <div className="flex flex-1 min-w-0 flex-col">
-          {/* 上方 2 張時序折線開關卡（參考 MDMS style：淡紫/淡粉低飽和底色、移除標題 icon） */}
-          <div className="grid grid-cols-2 gap-2">
-            {/* LP 讀表率 */}
-            <button
-              type="button"
-              onClick={() => setFocus((prev) => (prev === 'lp' ? null : 'lp'))}
-              className={[
-                'rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
-                focus === 'lp'
-                  ? 'shadow-card -translate-y-0.5'
-                  : focus !== null
-                  ? 'opacity-40 hover:opacity-80'
-                  : 'hover:shadow-card hover:-translate-y-0.5',
-              ].join(' ')}
-              style={{
-                background: focus === 'lp' ? '#EAEAFB' : '#F2F2FD',
-                borderColor: focus === 'lp' ? '#5B5BD6' : 'rgba(91, 91, 214, 0.22)',
-                boxShadow: focus === 'lp' ? 'inset 0 0 0 1.5px #5B5BD6' : undefined,
-              }}
-              title={focus === 'lp' ? '目前顯示中（再點一次看全部）' : '每 15 分 1 筆，每小時應收 4 筆（點擊切換折線）'}
-            >
-              <div className="text-[12.5px] font-semibold text-ink">LP 讀表率</div>
-              <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
-                <b className="text-[20px] font-bold" style={{ color: '#5B5BD6' }}>{fmtPct(lpTotal.rate)}</b>
-                <span className="text-[12px] text-ink-sub">{lpTotal.got} / {lpTotal.exp} 筆</span>
-              </div>
-            </button>
-
-            {/* ALT 讀表率 */}
-            <button
-              type="button"
-              onClick={() => setFocus((prev) => (prev === 'alt' ? null : 'alt'))}
-              className={[
-                'rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
-                focus === 'alt'
-                  ? 'shadow-card -translate-y-0.5'
-                  : focus !== null
-                  ? 'opacity-40 hover:opacity-80'
-                  : 'hover:shadow-card hover:-translate-y-0.5',
-              ].join(' ')}
-              style={{
-                background: focus === 'alt' ? '#FBE8F0' : '#FCEFF5',
-                borderColor: focus === 'alt' ? '#D9588F' : 'rgba(217, 88, 143, 0.22)',
-                boxShadow: focus === 'alt' ? 'inset 0 0 0 1.5px #D9588F' : undefined,
-              }}
-              title={focus === 'alt' ? '目前顯示中（再點一次看全部）' : '每小時應收 1 筆（點擊切換折線）'}
-            >
-              <div className="text-[12.5px] font-semibold text-ink">ALT 讀表率</div>
-              <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
-                <b className="text-[20px] font-bold" style={{ color: '#D9588F' }}>{fmtPct(altTotal.rate)}</b>
-                <span className="text-[12px] text-ink-sub">{altTotal.got} / {altTotal.exp} 筆</span>
-              </div>
-            </button>
+      {/* 上方 3 張同寬卡片：LP 讀表率 ／ ALT 讀表率 ／ 午夜資料 */}
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {/* LP 讀表率 */}
+        <button
+          type="button"
+          onClick={() => setFocus((prev) => (prev === 'lp' ? null : 'lp'))}
+          className={[
+            'rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
+            focus === 'lp'
+              ? 'shadow-card -translate-y-0.5'
+              : focus !== null
+              ? 'opacity-40 hover:opacity-80'
+              : 'hover:shadow-card hover:-translate-y-0.5',
+          ].join(' ')}
+          style={{
+            background: focus === 'lp' ? '#EAEAFB' : '#F2F2FD',
+            borderColor: focus === 'lp' ? '#5B5BD6' : 'rgba(91, 91, 214, 0.22)',
+            boxShadow: focus === 'lp' ? 'inset 0 0 0 1.5px #5B5BD6' : undefined,
+          }}
+          title={focus === 'lp' ? '目前顯示中（再點一次看全部）' : '每 15 分 1 筆，每小時應收 4 筆（點擊切換折線）'}
+        >
+          <div className="text-[12.5px] font-semibold text-ink">LP 讀表率</div>
+          <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
+            <b className="text-[20px] font-bold" style={{ color: '#5B5BD6' }}>{fmtPct(lpTotal.rate)}</b>
+            <span className="text-[12px] text-ink-sub">{lpTotal.got} / {lpTotal.exp} 筆</span>
           </div>
+        </button>
 
-          {/* 下方 24 小時時序折線圖 */}
-          <div className="relative mt-2 min-h-[160px] flex-1">
-            {silent && (
-              <div className="absolute inset-0 z-10 grid place-items-center">
-                <div className="rounded-lg border border-border bg-surface/95 px-4 py-3 text-center text-[13px] shadow-card">
-                  <div className="font-semibold" style={{ color: statusTok.danger.fg }}>近 24 小時沒有任何回報</div>
-                  <div className="mt-0.5 text-ink-sub">最後回報 {lastStamp}，此期間讀表率皆為 0%</div>
-                </div>
-              </div>
-            )}
-
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={hours} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <defs>
-                  {CHART_SERIES.map((r) => (
-                    <linearGradient key={r.key} id={`iq-grad-${r.key}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={r.color} stopOpacity={0.16} />
-                      <stop offset="100%" stopColor={r.color} stopOpacity={0.02} />
-                    </linearGradient>
-                  ))}
-                </defs>
-                <CartesianGrid vertical={false} stroke="#EEF0F3" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} interval={2} />
-                <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} width={32} unit="%" />
-                <Tooltip cursor={{ stroke: '#C9CDD4', strokeDasharray: '3 3' }} content={<RateTip focus={focus} />} />
-
-                {/* LP 讀表率 */}
-                {(focus === null || focus === 'lp') && (
-                  <Area
-                    type="linear"
-                    dataKey="lp"
-                    name="LP 讀表率"
-                    stroke="#5B5BD6"
-                    strokeWidth={focus === 'lp' ? 2.2 : 1.8}
-                    fill="url(#iq-grad-lp)"
-                    connectNulls={false}
-                    dot={{ r: 2.5, fill: '#fff', stroke: '#5B5BD6', strokeWidth: 1.5 }}
-                    activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
-                    isAnimationActive={false}
-                  />
-                )}
-
-                {/* ALT 讀表率 */}
-                {(focus === null || focus === 'alt') && (
-                  <Area
-                    type="linear"
-                    dataKey="alt"
-                    name="ALT 讀表率"
-                    stroke="#D9588F"
-                    strokeWidth={focus === 'alt' ? 2.2 : 1.8}
-                    fill="url(#iq-grad-alt)"
-                    connectNulls={false}
-                    dot={{ r: 2.5, fill: '#fff', stroke: '#D9588F', strokeWidth: 1.5 }}
-                    activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
-                    isAnimationActive={false}
-                  />
-                )}
-              </AreaChart>
-            </ResponsiveContainer>
+        {/* ALT 讀表率 */}
+        <button
+          type="button"
+          onClick={() => setFocus((prev) => (prev === 'alt' ? null : 'alt'))}
+          className={[
+            'rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
+            focus === 'alt'
+              ? 'shadow-card -translate-y-0.5'
+              : focus !== null
+              ? 'opacity-40 hover:opacity-80'
+              : 'hover:shadow-card hover:-translate-y-0.5',
+          ].join(' ')}
+          style={{
+            background: focus === 'alt' ? '#FBE8F0' : '#FCEFF5',
+            borderColor: focus === 'alt' ? '#D9588F' : 'rgba(217, 88, 143, 0.22)',
+            boxShadow: focus === 'alt' ? 'inset 0 0 0 1.5px #D9588F' : undefined,
+          }}
+          title={focus === 'alt' ? '目前顯示中（再點一次看全部）' : '每小時應收 1 筆（點擊切換折線）'}
+        >
+          <div className="text-[12.5px] font-semibold text-ink">ALT 讀表率</div>
+          <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
+            <b className="text-[20px] font-bold" style={{ color: '#D9588F' }}>{fmtPct(altTotal.rate)}</b>
+            <span className="text-[12px] text-ink-sub">{altTotal.got} / {altTotal.exp} 筆</span>
           </div>
-        </div>
+        </button>
 
-        {/* ─── 右側：MN 午夜資料整張卡片（MDMS style：淡青藍底色、無藍點、無底部備註、顯示％與日期幾時幾分） ─── */}
+        {/* 午夜資料（每日 1 筆，卡片樣式比照 LP／ALT） */}
         <div
-          className="flex w-[240px] shrink-0 flex-col rounded-lg border p-3"
+          className="rounded-lg border px-3 py-2 text-left"
           style={{
             background: '#EAF6FA',
             borderColor: 'rgba(26, 159, 196, 0.22)',
           }}
+          title="每日 1 筆，00:00 固定凍結讀值"
         >
-          {/* 卡片標題列 */}
-          <div
-            className="flex items-center justify-between pb-2 border-b"
-            style={{ borderColor: 'rgba(26, 159, 196, 0.16)' }}
-          >
+          <div className="flex items-center justify-between gap-1">
             <span className="text-[12.5px] font-semibold text-ink">午夜資料</span>
-            <span className="text-[11px] font-medium text-ink-sub tabular-nums">
-              {mnRecords.length} 筆回報
-            </span>
+            <span className="text-[11px] tabular-nums text-ink-sub">00:00</span>
           </div>
-
-          {/* 條列內容 */}
-          <div className="flex flex-1 flex-col divide-y divide-sky-200/50 overflow-y-auto">
-            {mnRecords.map((r) => {
-              const isMiss = r.status === '缺漏'
-              return (
-                <div
-                  key={r.id}
-                  className="flex items-center justify-between py-2.5 text-[12.5px]"
-                >
-                  <div className="flex items-center gap-1.5 tabular-nums text-ink">
-                    <span>{r.time}</span>
-                    {r.type === '自動補抄' && (
-                      <span className="rounded bg-sky-100/90 text-sky-800 border border-sky-300/70 px-1 py-0.2 text-[10px] font-medium">
-                        補抄
-                      </span>
-                    )}
-                  </div>
-                  <span
-                    className="font-bold tabular-nums"
-                    style={{ color: isMiss ? statusTok.danger.fg : '#1A9FC4' }}
-                  >
-                    {r.rate}
-                  </span>
-                </div>
-              )
-            })}
+          <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
+            <b className="text-[20px] font-bold" style={{ color: mnTotal.got === 0 ? statusTok.danger.fg : '#1A9FC4' }}>
+              {fmtPct(mnTotal.rate)}
+            </b>
+            <span className="text-[12px] text-ink-sub">{mnTotal.got} / {mnTotal.exp} 筆</span>
           </div>
         </div>
+      </div>
+
+      {/* 下方 24 小時時序折線圖（滿版卡片寬度） */}
+      <div className="relative mt-2 min-h-[180px] flex-1">
+        {silent && (
+          <div className="absolute inset-0 z-10 grid place-items-center">
+            <div className="rounded-lg border border-border bg-surface/95 px-4 py-3 text-center text-[13px] shadow-card">
+              <div className="font-semibold" style={{ color: statusTok.danger.fg }}>近 24 小時沒有任何回報</div>
+              <div className="mt-0.5 text-ink-sub">最後回報 {lastStamp}，此期間讀表率皆為 0%</div>
+            </div>
+          </div>
+        )}
+
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={hours} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+            <defs>
+              {CHART_SERIES.map((r) => (
+                <linearGradient key={r.key} id={`iq-grad-${r.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={r.color} stopOpacity={0.16} />
+                  <stop offset="100%" stopColor={r.color} stopOpacity={0.02} />
+                </linearGradient>
+              ))}
+            </defs>
+            <CartesianGrid vertical={false} stroke="#EEF0F3" />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} interval={1} />
+            <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} width={32} unit="%" />
+            <Tooltip cursor={{ stroke: '#C9CDD4', strokeDasharray: '3 3' }} content={<RateTip focus={focus} />} />
+
+            {/* LP 讀表率 */}
+            {(focus === null || focus === 'lp') && (
+              <Area
+                type="linear"
+                dataKey="lp"
+                name="LP 讀表率"
+                stroke="#5B5BD6"
+                strokeWidth={focus === 'lp' ? 2.2 : 1.8}
+                fill="url(#iq-grad-lp)"
+                connectNulls={false}
+                dot={{ r: 2.5, fill: '#fff', stroke: '#5B5BD6', strokeWidth: 1.5 }}
+                activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            )}
+
+            {/* ALT 讀表率 */}
+            {(focus === null || focus === 'alt') && (
+              <Area
+                type="linear"
+                dataKey="alt"
+                name="ALT 讀表率"
+                stroke="#D9588F"
+                strokeWidth={focus === 'alt' ? 2.2 : 1.8}
+                fill="url(#iq-grad-alt)"
+                connectNulls={false}
+                dot={{ r: 2.5, fill: '#fff', stroke: '#D9588F', strokeWidth: 1.5 }}
+                activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            )}
+          </AreaChart>
+        </ResponsiveContainer>
       </div>
     </div>
   )

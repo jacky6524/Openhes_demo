@@ -154,22 +154,26 @@ export function SortHead({
 export function FilterHead({
   label,
   open,
+  menuAlign = 'left',
   onToggle,
   children,
 }: {
   label: string
   open: boolean
+  menuAlign?: 'left' | 'right'
   onToggle: () => void
   children: ReactNode
 }) {
   return (
-    <span className="relative inline-flex items-center gap-1">
+    <span className="relative inline-flex items-center gap-1 whitespace-nowrap">
       {label}
-      <button onClick={onToggle} className={`hover:text-ink ${open ? 'text-brand' : 'text-ink-mut'}`}>
+      <button type="button" onClick={onToggle} className={`hover:text-ink ${open ? 'text-brand' : 'text-ink-mut'}`}>
         <Filter size={13} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-1.5 z-20 w-28 rounded-lg bg-surface border border-border shadow-card py-1">
+        <div
+          className={`absolute ${menuAlign === 'right' ? 'right-0' : 'left-0'} top-full mt-1.5 z-30 w-28 rounded-lg bg-surface border border-border shadow-card py-1`}
+        >
           {children}
         </div>
       )}

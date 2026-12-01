@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileText, ClipboardList, Settings, Network, Ban } from 'lucide-react'
 import { PageTitle } from '@/components/shared/PageTitle'
 import { SearchButtons, NotSearched } from '@/components/shared/ListSearch'
@@ -6,8 +6,8 @@ import {
   DCU_LIST_ROWS, CHANNELS, COMM_TYPES, DCU_MODELS, DCU_GROUPS,
   type DcuListRow,
 } from '@/data/dcuListPage'
-import { Th, StatusPill, EnabledState, EventBadge, ONLINE_LABELS, SortHead, ListTh, OneLine, TwoLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
-import { STICKY_TH, useInfiniteRows } from '@/components/shared/Tabs'
+import { StatusPill, EnabledState, EventBadge, ONLINE_LABELS, FilterHead, MenuItem, ListTh, OneLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
+import { useInfiniteRows } from '@/components/shared/Tabs'
 import { TopologyModal } from '@/components/dcu/TopologyModal'
 import { DcuDetailModal } from '@/components/dcu/DcuDetailModal'
 import { DcuSettingsModal } from '@/components/dcu/DcuSettingsModal'
@@ -37,7 +37,8 @@ import type { DcuRow } from '@/data/dcuList'
  *     頻道組別、連線類型（原「通訊方式」，改回台達用語）、地址、IP、模式、白名單、操作。
  *     台達的勾選欄不加（10-16 起批次修改模式已搬進齒輪）；白名單維持 Y／N、連線狀態維持文字標籤。
  */
-type SortKey = 'serial' | 'code' | 'online' | 'enabled' | 'meterCount' | 'meterOnline' | 'address' | 'office' | 'whitelistOnline' | 'channel' | 'comm' | 'ip' | 'mode' | 'whitelisted'
+type SortKey = 'serial' | 'code' | 'online' | 'enabled' | 'meterCount' | 'meterOnline' | 'address' | 'office' | 'whitelistOnline' | 'channel' | 'comm' | 'ip' | 'mode'
+type WhitelistFilter = 'ALL' | 'Y' | 'N'
 
 /** 欄位搜尋的可選欄位（設計稿的「搜尋」下拉） */
 const SEARCH_FIELDS = [
@@ -71,9 +72,23 @@ export function DcuList() {
 
   const [sortKey, setSortKey] = useState<SortKey | null>(null)
   const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const [whitelistFilter, setWhitelistFilter] = useState<WhitelistFilter>(ALL)
+  const [whitelistOpen, setWhitelistOpen] = useState(false)
+  const whitelistRef = useRef<HTMLTableCellElement>(null)
   const [topoSerial, setTopoSerial] = useState<string | null>(null)
   const [detailSerial, setDetailSerial] = useState<string | null>(null)
   const [settingsRow, setSettingsRow] = useState<DcuListRow | null>(null)
+
+  useEffect(() => {
+    if (!whitelistOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (whitelistRef.current && !whitelistRef.current.contains(e.target as Node)) {
+        setWhitelistOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [whitelistOpen])
 
   const filtered = useMemo(() => {
     if (!applied) return [] as DcuListRow[]
@@ -87,6 +102,7 @@ export function DcuList() {
         (comm === ALL || d.comm === comm) &&
         (channel === ALL || d.channel === channel) &&
         (group === ALL || d.group === group) &&
+        (whitelistFilter === ALL || (whitelistFilter === 'Y' ? d.whitelisted : !d.whitelisted)) &&
         (!q || String(d[applied.field]).toLowerCase().includes(q))
       )
     })
@@ -102,14 +118,14 @@ export function DcuList() {
       })
     }
     return rows
-  }, [applied, sortKey, sortDir])
+  }, [applied, sortKey, sortDir, whitelistFilter])
 
   // 無限捲動：捲到底再多放一批；搜尋／排序變動就回到第一批
   const { visible, onScroll, reset: resetScroll } = useInfiniteRows(filtered.length)
   const rows = filtered.slice(0, visible)
 
   const search = () => { setApplied(draft); resetScroll() }
-  const reset = () => { setDraft(EMPTY_QUERY); setApplied(null); resetScroll() }
+  const reset = () => { setDraft(EMPTY_QUERY); setApplied(null); setWhitelistFilter(ALL); setWhitelistOpen(false); resetScroll() }
 
   const toggleSort = (k: SortKey) => {
     if (k === sortKey) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -220,7 +236,34 @@ export function DcuList() {
                 <ListTh label="地址" width={170} sort={{ active: sortKey === 'address', dir: sortDir, onClick: () => toggleSort('address') }} />
                 {head('ip', 'IP')}
                 {head('mode', '模式')}
-                {head('whitelisted', '白名單', 'center')}
+                <th ref={whitelistRef} className="sticky top-0 z-10 border-b border-border bg-inset px-2 py-2.5 text-center font-medium whitespace-nowrap">
+                  <div className="flex items-center justify-center">
+                    <FilterHead
+                      label="白名單"
+                      open={whitelistOpen}
+                      menuAlign="right"
+                      onToggle={() => setWhitelistOpen((o) => !o)}
+                    >
+                      {([
+                        { value: ALL, label: '全部' },
+                        { value: 'Y', label: 'Y' },
+                        { value: 'N', label: 'N' },
+                      ] as const).map((opt) => (
+                        <MenuItem
+                          key={opt.value}
+                          active={whitelistFilter === opt.value}
+                          onClick={() => {
+                            setWhitelistFilter(opt.value)
+                            setWhitelistOpen(false)
+                            resetScroll()
+                          }}
+                        >
+                          {opt.label}
+                        </MenuItem>
+                      ))}
+                    </FilterHead>
+                  </div>
+                </th>
                 <ListTh />
               </tr>
             </thead>
