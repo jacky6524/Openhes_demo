@@ -20,6 +20,7 @@ import { FIELD_BOX } from '@/components/shared/TargetSearch'
  */
 type FieldKey = 'elecNo' | 'mac' | 'model'
 type Reason = 'unimported' | FieldKey
+type FilterMode = null | 'conflict' | Reason
 interface Triple { elecNo: string; mac: string; model: string }
 interface Conflict {
   reportNo: string // 回報表號
@@ -64,16 +65,24 @@ const ROWS: Conflict[] = Array.from({ length: 45 }, (_, i) => {
 const mismatch = (r: Conflict, k: FieldKey) => !r.unimported && r.data[k] !== r.reported[k]
 const reasonsOf = (r: Conflict): Reason[] => (r.unimported ? ['unimported'] : FIELDS.filter((k) => mismatch(r, k)))
 
-/** 衝突原因標籤：名稱與顏色（統計卡與表格 tag 統一使用相同的柔和淡雅 50 階底色） */
-const REASON: Record<Reason, { label: string; stat: string; fg: string; bg: string; cardBg: string }> = {
-  unimported: { label: '未匯入資料', stat: '未匯入資料', fg: '#E11D48', bg: '#FFF1F2', cardBg: '#FFF1F2' },
-  elecNo: { label: '電號', stat: '電號衝突', fg: '#D97706', bg: '#FFFBEB', cardBg: '#FFFBEB' },
-  mac: { label: 'MAC/IMEI', stat: 'MAC/IMEI衝突', fg: '#2563EB', bg: '#EFF6FF', cardBg: '#EFF6FF' },
-  model: { label: '模組型號', stat: '模組型號衝突', fg: '#0891B2', bg: '#ECFEFF', cardBg: '#ECFEFF' },
+/**
+ * 統計卡與表格 Tag 配色（參考 MDMS 查詢卡片低飽和色底 tint ＋ 主色 line）：
+ * - 衝突總數：品牌紅；三類欄位衝突刻意拉開色相（藍紫／青藍／暖琥珀），避免與衝突總數相近
+ * - 未匯入資料（獨立分類，不計入衝突總數）：中性石板灰
+ */
+const REASON: Record<Reason, { label: string; stat: string; line: string; tint: string }> = {
+  elecNo: { label: '電號', stat: '電號衝突', line: '#5B5BD6', tint: '#F2F2FD' },
+  mac: { label: 'MAC/IMEI', stat: 'MAC/IMEI衝突', line: '#0E8FA8', tint: '#EAF6FA' },
+  model: { label: '模組型號', stat: '模組型號衝突', line: '#B45309', tint: '#FDF6EB' },
+  unimported: { label: '未匯入資料', stat: '未匯入資料', line: '#475569', tint: '#F3F4F6' },
 }
-const TOTAL_TONE = { label: '全部', stat: '衝突總數', fg: '#475569', bg: '#F8FAFC', cardBg: '#F8FAFC' }
-const REASON_KEYS = Object.keys(REASON) as Reason[]
+const CONFLICT_TONE = { line: '#C10007', tint: '#FDF2F2' }
+const REASON_KEYS: Reason[] = ['elecNo', 'mac', 'model', 'unimported']
 
+const CONFLICT_ROWS = ROWS.filter((r) => !r.unimported)
+const CONFLICT_TOTAL = CONFLICT_ROWS.length
+const SINGLE_CONFLICT_COUNT = CONFLICT_ROWS.filter((r) => reasonsOf(r).length === 1).length
+const MULTI_CONFLICT_COUNT = CONFLICT_TOTAL - SINGLE_CONFLICT_COUNT
 const COUNT: Record<Reason, number> = {
   unimported: ROWS.filter((r) => r.unimported).length,
   elecNo: ROWS.filter((r) => mismatch(r, 'elecNo')).length,
@@ -87,7 +96,7 @@ const EMPTY_Q: Query = { reportNo: '', elecNo: '', mac: '', dcu: '' }
 const has = (v: string, q: string) => !q.trim() || v.toLowerCase().includes(q.trim().toLowerCase())
 
 export function RegistrationConflict() {
-  const [reason, setReason] = useState<Reason | null>(null)
+  const [filterMode, setFilterMode] = useState<FilterMode>(null)
   const [draft, setDraft] = useState<Query>(EMPTY_Q)
   const [query, setQuery] = useState<Query>(EMPTY_Q)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -95,18 +104,30 @@ export function RegistrationConflict() {
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  const toggleFilter = (mode: Exclude<FilterMode, null>) =>
+    setFilterMode((cur) => (cur === mode ? null : mode))
+
   const rows = useMemo(() => {
-    const hit = ROWS.filter((r) =>
-      (!reason || reasonsOf(r).includes(reason)) &&
-      has(r.reportNo, query.reportNo) &&
-      // 電號、MAC/IMEI：資料值或回報值任一符合都算（不一致時兩個值都可能是使用者手上的那個）
-      (has(r.reported.elecNo, query.elecNo) || (!r.unimported && has(r.data.elecNo, query.elecNo))) &&
-      (has(r.reported.mac, query.mac) || (!r.unimported && has(r.data.mac, query.mac))) &&
-      has(r.dcu === '--' ? '' : r.dcu, query.dcu))
+    const hit = ROWS.filter((r) => {
+      const matchMode =
+        filterMode === null
+          ? true
+          : filterMode === 'conflict'
+            ? !r.unimported
+            : reasonsOf(r).includes(filterMode)
+      return (
+        matchMode &&
+        has(r.reportNo, query.reportNo) &&
+        // 電號、MAC/IMEI：資料值或回報值任一符合都算（不一致時兩個值都可能是使用者手上的那個）
+        (has(r.reported.elecNo, query.elecNo) || (!r.unimported && has(r.data.elecNo, query.elecNo))) &&
+        (has(r.reported.mac, query.mac) || (!r.unimported && has(r.data.mac, query.mac))) &&
+        has(r.dcu === '--' ? '' : r.dcu, query.dcu)
+      )
+    })
     if (!sortKey) return hit
     return [...hit].sort((a, b) => (sortDir === 'asc' ? 1 : -1) * a[sortKey].localeCompare(b[sortKey]))
-  }, [reason, query, sortKey, sortDir])
-  const { visible, sentinelRef, hasMore } = useInfiniteRows(rows.length, [reason, query, sortKey, sortDir], 10)
+  }, [filterMode, query, sortKey, sortDir])
+  const { visible, sentinelRef, hasMore } = useInfiniteRows(rows.length, [filterMode, query, sortKey, sortDir], 10)
 
   const toggleSort = (k: SortKey) => {
     if (k === sortKey) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -128,40 +149,77 @@ export function RegistrationConflict() {
   )
 
   return (
-    <div className="flex flex-col gap-3 p-4 min-w-[1280px]">
-      <PageTitle title="註冊衝突" />
+    <div className="flex h-full min-h-0 flex-col gap-3 p-4 min-w-[1280px]">
+      <div className="shrink-0">
+        <PageTitle title="註冊衝突" />
+      </div>
 
-      <Panel title="衝突數量統計">
-        <div className="grid grid-cols-5 gap-3.5">
-          {/* 2026-11-19 業主：衝突總數排到最左 */}
-          <Stat label="衝突總數" value={ROWS.length} tone={TOTAL_TONE} active={reason === null} onClick={() => setReason(null)} />
-          <Stat label={REASON.unimported.stat} tone={REASON.unimported} value={COUNT.unimported} active={reason === 'unimported'} onClick={() => setReason(reason === 'unimported' ? null : 'unimported')} />
-          {FIELDS.map((k) => (
-            <Stat key={k} label={REASON[k].stat} tone={REASON[k]} value={COUNT[k]} active={reason === k} onClick={() => setReason(reason === k ? null : k)} />
-          ))}
+      <Panel title="衝突數量統計" className="shrink-0">
+        <div className="grid grid-cols-5 items-stretch gap-3">
+          {/* 衝突總數（HES 與回報不符，不含未匯入資料） */}
+          <Stat
+            label="衝突總數"
+            value={CONFLICT_TOTAL}
+            tone={CONFLICT_TONE}
+            breakdown={[
+              { label: '單項不符', value: SINGLE_CONFLICT_COUNT },
+              { label: '多項不符', value: MULTI_CONFLICT_COUNT },
+            ]}
+            active={filterMode === 'conflict'}
+            onClick={() => toggleFilter('conflict')}
+          />
+          {FIELDS.map((k) => {
+            const pct = CONFLICT_TOTAL ? (COUNT[k] / CONFLICT_TOTAL) * 100 : 0
+            return (
+              <Stat
+                key={k}
+                label={REASON[k].stat}
+                value={COUNT[k]}
+                progress={{ pct, basisLabel: '佔衝突總數', ratioText: `${COUNT[k]} / ${CONFLICT_TOTAL} 筆` }}
+                tone={REASON[k]}
+                active={filterMode === k}
+                onClick={() => toggleFilter(k)}
+              />
+            )
+          })}
+
+          {/* 未匯入資料（獨立統計，不計入衝突總數） */}
+          <Stat
+            label={REASON.unimported.stat}
+            value={COUNT.unimported}
+            progress={{
+              pct: ROWS.length ? (COUNT.unimported / ROWS.length) * 100 : 0,
+              basisLabel: '佔清單總筆數',
+              ratioText: `${COUNT.unimported} / ${ROWS.length} 筆`,
+            }}
+            tone={REASON.unimported}
+            active={filterMode === 'unimported'}
+            onClick={() => toggleFilter('unimported')}
+          />
         </div>
       </Panel>
 
-      <Panel title="註冊衝突列表">
-        <div className="mb-3 flex flex-wrap items-end gap-2">
+      <Panel title="註冊衝突列表" className="flex min-h-0 flex-1 flex-col">
+        <div className="mb-3 flex shrink-0 flex-wrap items-end gap-2">
           {input('reportNo', '表號')}
           {input('elecNo', '電號')}
           {input('mac', 'MAC/IMEI')}
           {input('dcu', 'DCU編號')}
-          <QueryButtons onClear={() => { setDraft(EMPTY_Q); setQuery(EMPTY_Q); setReason(null) }} onSearch={() => setQuery(draft)} />
+          <QueryButtons onClear={() => { setDraft(EMPTY_Q); setQuery(EMPTY_Q); setFilterMode(null) }} onSearch={() => setQuery(draft)} />
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-divider">
-          <div ref={scrollRef} className="max-h-[calc(100vh-430px)] min-h-[300px] overflow-auto">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-divider">
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[1240px] text-[13px] border-collapse">
               <thead>
                 <tr className="text-ink-sub">
                   {head('reportNo', '回報表號')}
                   <Th className="sticky top-0 z-20 bg-inset">
                     <FilterHead label="衝突原因" open={filterOpen} onToggle={() => setFilterOpen((o) => !o)}>
-                      <MenuItem active={reason === null} onClick={() => { setReason(null); setFilterOpen(false) }}>全部</MenuItem>
+                      <MenuItem active={filterMode === null} onClick={() => { setFilterMode(null); setFilterOpen(false) }}>全部</MenuItem>
+                      <MenuItem active={filterMode === 'conflict'} onClick={() => { setFilterMode('conflict'); setFilterOpen(false) }}>全部衝突</MenuItem>
                       {REASON_KEYS.map((k) => (
-                        <MenuItem key={k} active={reason === k} onClick={() => { setReason(k); setFilterOpen(false) }}>{REASON[k].label}</MenuItem>
+                        <MenuItem key={k} active={filterMode === k} onClick={() => { setFilterMode(k); setFilterOpen(false) }}>{REASON[k].label}</MenuItem>
                       ))}
                     </FilterHead>
                   </Th>
@@ -235,18 +293,21 @@ function ReasonSlots({ r }: { r: Conflict }) {
 function ReasonPill({ reason }: { reason: Reason }) {
   const t = REASON[reason]
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-medium text-ink" style={{ background: t.bg }}>
-      <span className="size-1.5 rounded-full" style={{ background: t.fg }} />{t.label}
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-medium text-ink" style={{ background: t.tint }}>
+      <span className="size-1.5 rounded-full" style={{ background: t.line }} />{t.label}
     </span>
   )
 }
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+function Panel({ title, extra, className = '', children }: { title: string; extra?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-card border border-border bg-surface p-4 shadow-card">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="h-4 w-[3px] rounded-full bg-danger" />
-        <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
+    <section className={`rounded-card border border-border bg-surface p-4 shadow-card ${className}`}>
+      <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="h-4 w-[3px] rounded-full bg-danger" />
+          <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
+        </div>
+        {extra}
       </div>
       {children}
     </section>
@@ -254,52 +315,75 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /**
- * 統計卡兼篩選鈕。參考 MDMS 查詢卡片 style：
- * 採用圓角卡片 (rounded-card)、飽滿柔和的背景底色 (cardBg)，與表格內衝突原因標籤顏色相互呼應。
- * 數字使用該衝突原因之代表色 (fg)，選中時加 2px 內凹外框，懸浮時微浮起帶陰影。
+ * 統計卡兼篩選鈕（比照 MDMS 查詢卡片 RateCard 風格）：
+ * - 分項卡片：顯示白色軌道佔比進度條，並於條下方明確標示計算依據（例：佔衝突總數 8 / 15 筆）。
+ * - 衝突總數：本身為基準總數、不放進度條，改顯示「單項不符／多項不符」構成拆解。
  */
 function Stat({
   label,
   value,
+  progress,
+  breakdown,
   tone,
   active,
   onClick,
 }: {
   label: string
   value: number
-  tone?: { fg: string; bg: string; cardBg: string }
+  progress?: { pct: number; basisLabel: string; ratioText: string }
+  breakdown?: { label: string; value: number }[]
+  tone: { line: string; tint: string }
   active: boolean
   onClick: () => void
 }) {
-  const fg = tone?.fg ?? '#475569'
-  const bg = tone?.cardBg ?? '#F8FAFC'
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
       title={active ? '目前篩選條件（再點一次取消）' : `篩選「${label}」`}
-      className={[
-        'rounded-card px-5 py-4 text-left transition-all duration-150',
-        active ? 'shadow-card -translate-y-0.5' : 'hover:shadow-card hover:-translate-y-0.5',
-      ].join(' ')}
+      className="flex flex-col justify-between rounded-card px-4 pb-3.5 pt-3 text-left transition-shadow hover:shadow-card"
       style={{
-        background: bg,
-        boxShadow: active ? `inset 0 0 0 2px ${fg}` : undefined,
+        background: tone.tint,
+        boxShadow: active ? `inset 0 0 0 2px ${tone.line}` : undefined,
       }}
     >
-      <div className="flex items-center gap-2">
-        {tone && (
-          <span className="size-2 shrink-0 rounded-full" style={{ background: fg }} />
-        )}
-        <span className="text-[13.5px] font-semibold text-ink">{label}</span>
-      </div>
+      {/* 標題 */}
+      <div className="truncate text-[14px] font-semibold text-ink">{label}</div>
+
+      {/* 主數值＋單位 */}
       <div
-        className="mt-2 text-[32px] font-bold leading-tight tabular-nums"
-        style={{ color: fg }}
+        className="mt-2 flex items-baseline gap-1 font-bold tabular-nums"
+        style={{ color: tone.line, fontSize: 32, lineHeight: 1.1 }}
       >
         {value}
+        <span className="text-[12px] font-medium text-ink-sub">筆</span>
       </div>
+
+      {/* 下段：分項顯示進度條＋明確計算依據；總數顯示構成拆解（不放進度條） */}
+      {progress ? (
+        <div className="mt-3 w-full">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
+            <div
+              className="h-full rounded-full transition-all"
+              style={{ width: `${Math.min(100, Math.max(0, progress.pct))}%`, background: tone.line }}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] tabular-nums">
+            <span className="text-ink-sub">{progress.basisLabel}</span>
+            <span className="font-semibold text-ink">{progress.ratioText}</span>
+          </div>
+        </div>
+      ) : breakdown ? (
+        <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-black/[0.06] pt-2 text-[12px] tabular-nums">
+          {breakdown.map((b) => (
+            <span key={b.label} className="flex items-baseline gap-1">
+              <span className="text-ink-sub">{b.label}</span>
+              <b className="font-semibold text-ink">{b.value} 筆</b>
+            </span>
+          ))}
+        </div>
+      ) : null}
     </button>
   )
 }
