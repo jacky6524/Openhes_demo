@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bot,
@@ -237,6 +237,15 @@ const newId = () => (seq += 0x1f3).toString(16) + 'cde4109fd949ed'
 const SEED: Array<[ReportType, 'auto' | 'manual', string, number, JobState, string, Partial<Form>]> = [
   ['DCU狀態報表', 'manual', '114-FET 例行', 1.2, 'done', '', { cases: ['case5'] }],
   ['讀表資料', 'manual', '', 0.3, 'running', '', { dataTypes: ['LP', 'ALT'], cases: ['case2'] }],
+  [
+    '讀表資料',
+    'manual',
+    '全區處 10-11 月異常排查匯出',
+    0.8,
+    'error',
+    '資料庫查詢逾時（ERR_DB_TIMEOUT_504）：本次匯出涵蓋全區處 185,420 顆電表、跨 31 天 LP/ALT/MN 明細，預估總列數達 14,820,000 列，已超出單次批次彙整記憶體上限（8 GB）與查詢逾時門檻（180 秒）。受影響分片：shard-north-02、shard-central-01；建議縮小查詢日期區間至 7 天內，或改以單一案別／區處分批執行，若需全量匯出請改由自動排程於離峰時段（02:00～05:00）分檔產生。',
+    { dataTypes: ['LP', 'ALT', 'MN'], from: '2026-10-19', to: '2026-11-18' },
+  ],
   ['電表狀態報表', 'auto', '每日全案別電表狀態例行報表', 4.1, 'done', '', {}],
   ['電表狀態報表', 'auto', '四五案電表狀態晨間排程', 4.3, 'done', '', { cases: ['case2'] }],
   ['DCU狀態報表', 'auto', '四五案 DCU 狀態每日例行報表', 4.4, 'done', '', { cases: ['case2'] }],
@@ -834,25 +843,28 @@ export function StatsReport() {
           <table className="w-full min-w-[1280px] table-fixed border-collapse text-[13px]">
             <colgroup>
               <col style={{ width: '36px' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '13%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '9%' }} />
-              <col style={{ width: '34%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '6%' }} />
-              <col style={{ width: '88px' }} />
+              <col style={{ width: '204px' }} />
+              <col style={{ width: '144px' }} />
+              <col style={{ width: '156px' }} />
+              <col style={{ width: '92px' }} />
+              <col style={{ width: '102px' }} />
+              <col style={{ width: '116px' }} />
+              {/* 失敗原因不設固定寬度，自動吃滿剩餘所有彈性空間 */}
+              <col />
+              <col style={{ width: '100px' }} />
+              <col style={{ width: '84px' }} />
             </colgroup>
             <thead>
               <tr className="text-ink-sub">
                 <Th className={STICKY_TH} />
                 <Th className={STICKY_TH}>ID</Th>
                 <Th className={STICKY_TH}>報表類型</Th>
+                <Th className={STICKY_TH}>備註</Th>
+                <Th className={STICKY_TH}>來源</Th>
                 <Th className={STICKY_TH}>建立時間</Th>
                 <Th className={STICKY_TH}>狀態</Th>
                 <Th className={STICKY_TH}>失敗原因</Th>
                 <Th className={STICKY_TH}>大小</Th>
-                <Th className={STICKY_TH}>保留至</Th>
                 <Th className={STICKY_TH} />
               </tr>
             </thead>
@@ -868,7 +880,7 @@ export function StatsReport() {
                 />
               ))}
               {rows.length === 0 && (
-                <tr><td colSpan={9} className="px-3 py-10 text-center text-ink-mut">沒有符合條件的報表</td></tr>
+                <tr><td colSpan={10} className="px-3 py-10 text-center text-ink-mut">沒有符合條件的報表</td></tr>
               )}
             </tbody>
           </table>
@@ -1009,99 +1021,120 @@ function JobRow({
   onDelete: () => void
 }) {
   const m = STATE_META[j.state]
-  const expires = j.createdAt + RETAIN_DAYS * DAY
-  const leftDays = Math.ceil((expires - NOW) / DAY)
   const secs = j.finishedAt ? Math.max(1, Math.round((j.finishedAt - j.createdAt) / 1000)) : 0
   const zip = j.est.files > 1 && j.form.format === 'xlsx'
-  const summary = summarize(j.form)
-  const td = 'px-3 py-3 whitespace-nowrap align-middle'
+  const align = expanded ? 'align-top' : 'align-middle'
+  const td = `px-3 py-3 whitespace-nowrap ${align}`
+
+  const rowRef = useRef<HTMLTableRowElement>(null)
+  const idRef = useRef<HTMLSpanElement>(null)
+  const typeRef = useRef<HTMLSpanElement>(null)
+  const noteRef = useRef<HTMLSpanElement>(null)
+  const errorRef = useRef<HTMLSpanElement>(null)
+  const [hasOverflow, setHasOverflow] = useState(false)
+
+  // 僅在收合狀態量測各文字欄位（ID／報表類型／備註／失敗原因）是否超出容器寬度
+  useLayoutEffect(() => {
+    if (expanded) return
+    const check = () => {
+      const refs = [idRef.current, typeRef.current, noteRef.current, errorRef.current]
+      const over = refs.some((el) => !!el && el.scrollWidth > el.clientWidth + 1)
+      setHasOverflow(over)
+    }
+    check()
+    if (!rowRef.current || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(check)
+    ro.observe(rowRef.current)
+    return () => ro.disconnect()
+  }, [expanded, j.id, j.form.type, j.form.note, j.error, j.state])
+
+  const canExpand = expanded || hasOverflow
 
   const handleRowClick = () => {
+    if (!canExpand) return
     if (window.getSelection()?.toString()) return
     onToggle()
   }
 
   return (
-    <>
-      <tr
-        onClick={handleRowClick}
-        className={`cursor-pointer border-b border-divider transition-colors ${
-          expanded ? 'bg-inset/50' : 'hover:bg-inset/40'
-        }`}
-      >
-        <td className="pl-2.5 pr-1 py-3 align-middle">
+    <tr
+      ref={rowRef}
+      onClick={handleRowClick}
+      className={`border-b border-divider transition-colors ${
+        canExpand ? 'cursor-pointer' : ''
+      } ${expanded ? 'bg-inset/45' : 'hover:bg-inset/40'}`}
+    >
+      <td className={`pl-2.5 pr-1 py-3 ${align}`}>
+        {canExpand && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation()
               onToggle()
             }}
-            title={expanded ? '收合詳細資訊' : '展開來源、備註與條件摘要'}
-            aria-label={expanded ? '收合詳細資訊' : '展開詳細資訊'}
+            title={expanded ? '收合內容' : '展開完整內容'}
+            aria-label={expanded ? '收合內容' : '展開完整內容'}
             className="grid size-6 place-items-center rounded text-ink-mut hover:bg-inset hover:text-ink"
           >
             <ChevronRight size={15} className={`transition-transform ${expanded ? 'rotate-90 text-brand' : ''}`} />
           </button>
-        </td>
-        <td className={`${td} truncate font-mono text-ink`} title={j.id}>{j.id}</td>
-        <td className={`${td} truncate text-ink`} title={j.form.type}>{j.form.type}</td>
-        <td className={`${td} tabular-nums text-ink`}>{stamp(j.createdAt)}</td>
-        <td className={td}>
-          <span className="inline-flex items-center gap-2" title={j.state === 'done' ? `耗時 ${dur(secs)}` : undefined}>
-            <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium text-ink" style={{ background: m.tok.bg }}>
-              <span className="size-1.5 rounded-full" style={{ background: m.tok.fg }} />{m.label}
-            </span>
-            {j.state === 'running' && <span className="tabular-nums text-ink">{j.progress}%</span>}
+        )}
+      </td>
+      <td className={`px-3 py-3 font-mono text-ink ${align} ${expanded ? 'whitespace-normal break-all' : 'truncate'}`}>
+        <span ref={idRef} className={expanded ? 'block leading-relaxed' : 'block truncate'} title={!expanded ? j.id : undefined}>
+          {j.id}
+        </span>
+      </td>
+      <td className={`px-3 py-3 text-ink ${align} ${expanded ? 'whitespace-normal break-words' : 'truncate'}`}>
+        <span ref={typeRef} className={expanded ? 'block leading-relaxed' : 'block truncate'} title={!expanded ? j.form.type : undefined}>
+          {j.form.type}
+        </span>
+      </td>
+      <td className={`px-3 py-3 text-ink ${align} ${expanded ? 'whitespace-normal break-words' : 'truncate'}`}>
+        <span ref={noteRef} className={expanded ? 'block leading-relaxed' : 'block truncate'} title={!expanded && j.form.note ? j.form.note : undefined}>
+          {j.form.note || '--'}
+        </span>
+      </td>
+      <td className={`${td} text-ink`}>
+        <span className="inline-flex items-center gap-1" title={j.source === 'auto' ? '自動排程產生' : `${j.owner} 手動送出`}>
+          {j.source === 'auto' ? <Bot size={14} className="shrink-0" /> : <User size={14} className="shrink-0" />}
+          <span className="truncate">{j.source === 'auto' ? '自動' : j.owner}</span>
+        </span>
+      </td>
+      <td className={`${td} tabular-nums text-ink`}>{stamp(j.createdAt)}</td>
+      <td className={td}>
+        <span className="inline-flex items-center gap-2" title={j.state === 'done' ? `耗時 ${dur(secs)}` : undefined}>
+          <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium text-ink" style={{ background: m.tok.bg }}>
+            <span className="size-1.5 rounded-full" style={{ background: m.tok.fg }} />{m.label}
           </span>
-        </td>
-        <td className="px-3 py-3 align-middle whitespace-normal break-words">
-          {j.state === 'error' && j.error ? (
-            <span className="font-medium leading-relaxed text-danger select-text">
-              {j.error}
-            </span>
-          ) : (
-            <span className="text-ink">—</span>
-          )}
-        </td>
-        <td className={`${td} tabular-nums text-ink`} title={zip ? `${j.est.files} 個檔案（ZIP）` : undefined}>
-          {j.state === 'done' ? fmtSize(j.est.mb) : `約 ${fmtSize(j.est.mb)}`}
-          {zip && <span className="ml-1">ZIP</span>}
-        </td>
-        <td className={`${td} tabular-nums text-ink`}>
-          {j.state === 'done'
-            ? <span title={leftDays <= 1 ? (leftDays <= 0 ? '今天到期' : '明天到期') : undefined}>{stamp(expires).slice(0, 5)}</span>
-            : '—'}
-        </td>
-        <td className="px-3 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-end gap-1">
-            {j.state === 'done' && <IconBtn title={zip ? `下載 ZIP（${j.est.files} 檔）` : '下載'} onClick={() => {}}><Download size={15} /></IconBtn>}
-            {j.state === 'error' && <IconBtn title="重新產生" onClick={onRetry}><RotateCw size={15} /></IconBtn>}
-            {!isActive(j.state) && <IconBtn title="刪除" onClick={onDelete} danger><Trash2 size={15} /></IconBtn>}
-          </div>
-        </td>
-      </tr>
-
-      {expanded && (
-        <tr className="border-b border-divider bg-inset/35 text-[13px]">
-          <td className="pl-2.5 pr-1 py-3 align-top" />
-          <td className="px-3 py-3 align-top whitespace-normal break-words">
-            <div className="mb-1 font-medium text-ink-sub">來源</div>
-            <div className="inline-flex items-center gap-1.5 text-ink">
-              {j.source === 'auto' ? <Bot size={14} className="shrink-0 text-ink" /> : <User size={14} className="shrink-0 text-ink" />}
-              <span>{j.source === 'auto' ? '自動排程' : `${j.owner}（手動送出）`}</span>
-            </div>
-          </td>
-          <td className="px-3 py-3 align-top whitespace-normal break-words">
-            <div className="mb-1 font-medium text-ink-sub">備註</div>
-            <div className="text-ink">{j.form.note || '--'}</div>
-          </td>
-          <td colSpan={6} className="px-3 py-3 align-top whitespace-normal break-words">
-            <div className="mb-1 font-medium text-ink-sub">條件摘要</div>
-            <div className="leading-relaxed text-ink">{summary}</div>
-          </td>
-        </tr>
-      )}
-    </>
+          {j.state === 'running' && <span className="tabular-nums text-ink">{j.progress}%</span>}
+        </span>
+      </td>
+      <td className={`px-3 py-3 ${align} ${expanded ? 'whitespace-normal break-words' : 'truncate'}`}>
+        {j.state === 'error' && j.error ? (
+          <span
+            ref={errorRef}
+            className={`font-medium leading-relaxed text-danger select-text ${expanded ? 'block' : 'block truncate'}`}
+            title={!expanded ? j.error : undefined}
+          >
+            {j.error}
+          </span>
+        ) : (
+          <span className="text-ink">—</span>
+        )}
+      </td>
+      <td className={`${td} tabular-nums text-ink`} title={zip ? `${j.est.files} 個檔案（ZIP）` : undefined}>
+        {j.state === 'done' ? fmtSize(j.est.mb) : `約 ${fmtSize(j.est.mb)}`}
+        {zip && <span className="ml-1">ZIP</span>}
+      </td>
+      <td className={`px-3 py-2 ${align}`} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-1">
+          {j.state === 'done' && <IconBtn title={zip ? `下載 ZIP（${j.est.files} 檔）` : '下載'} onClick={() => {}}><Download size={15} /></IconBtn>}
+          {j.state === 'error' && <IconBtn title="重新產生" onClick={onRetry}><RotateCw size={15} /></IconBtn>}
+          {!isActive(j.state) && <IconBtn title="刪除" onClick={onDelete} danger><Trash2 size={15} /></IconBtn>}
+        </div>
+      </td>
+    </tr>
   )
 }
 
