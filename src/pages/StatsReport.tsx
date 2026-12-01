@@ -3,9 +3,8 @@ import {
   AlertTriangle,
   Bot,
   Calendar,
-  Check,
+  ChevronRight,
   Clock,
-  Copy,
   Download,
   Pencil,
   RotateCw,
@@ -16,7 +15,7 @@ import { SquareChartIcon } from '@/components/shared/SquareChartIcon'
 import { Th, InfiniteFooter, useInfiniteRows } from '@/components/table/tableBits'
 import { PageTitle } from '@/components/shared/PageTitle'
 import { PillTabs } from '@/components/shared/PillTabs'
-import { SimpleModal, BTN_GHOST, BTN_PRIMARY } from '@/components/shared/SimpleModal'
+import { SimpleModal } from '@/components/shared/SimpleModal'
 import { GroupSelect, MultiSelect } from '@/components/shared/QueryFields'
 import { CASES, caseFullName } from '@/store/useCaseFilter'
 import { status as statusTok } from '@/tokens'
@@ -386,8 +385,14 @@ export function StatsReport() {
   const [typeFilter, setTypeFilter] = useState<string>('')
   const [sourceFilter, setSourceFilter] = useState<string>('')
   const [q, setQ] = useState('')
-  const [errorModalJob, setErrorModalJob] = useState<Job | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
+  const toggleExpand = (id: string) =>
+    setExpandedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   const topRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const set = <K extends keyof Form>(k: K, v: Form[K]) => { setForm((f) => ({ ...f, [k]: v })); setNotice('') }
@@ -828,25 +833,21 @@ export function StatsReport() {
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
           <table className="w-full min-w-[1280px] table-fixed border-collapse text-[13px]">
             <colgroup>
-              <col style={{ width: '11%' }} />
+              <col style={{ width: '36px' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '13%' }} />
               <col style={{ width: '10%' }} />
               <col style={{ width: '9%' }} />
-              <col style={{ width: '16%' }} />
-              <col style={{ width: '7%' }} />
+              <col style={{ width: '34%' }} />
               <col style={{ width: '8%' }} />
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '15%' }} />
               <col style={{ width: '6%' }} />
-              <col style={{ width: '5%' }} />
-              <col style={{ width: '96px' }} />
+              <col style={{ width: '88px' }} />
             </colgroup>
             <thead>
               <tr className="text-ink-sub">
+                <Th className={STICKY_TH} />
                 <Th className={STICKY_TH}>ID</Th>
                 <Th className={STICKY_TH}>報表類型</Th>
-                <Th className={STICKY_TH}>備註</Th>
-                <Th className={STICKY_TH}>條件摘要</Th>
-                <Th className={STICKY_TH}>來源</Th>
                 <Th className={STICKY_TH}>建立時間</Th>
                 <Th className={STICKY_TH}>狀態</Th>
                 <Th className={STICKY_TH}>失敗原因</Th>
@@ -860,13 +861,14 @@ export function StatsReport() {
                 <JobRow
                   key={j.id}
                   j={j}
+                  expanded={expandedIds.has(j.id)}
+                  onToggle={() => toggleExpand(j.id)}
                   onRetry={() => retry(j)}
                   onDelete={() => setJobs((all) => all.filter((x) => x.id !== j.id))}
-                  onShowError={(job) => setErrorModalJob(job)}
                 />
               ))}
               {rows.length === 0 && (
-                <tr><td colSpan={11} className="px-3 py-10 text-center text-ink-mut">沒有符合條件的報表</td></tr>
+                <tr><td colSpan={9} className="px-3 py-10 text-center text-ink-mut">沒有符合條件的報表</td></tr>
               )}
             </tbody>
           </table>
@@ -874,80 +876,6 @@ export function StatsReport() {
         </div>
         <InfiniteFooter loaded={Math.min(visible, rows.length)} total={rows.length} hasMore={hasMore} onTop={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
       </section>
-
-      {errorModalJob && (
-        <SimpleModal
-          title="報表產生失敗原因"
-          onClose={() => {
-            setErrorModalJob(null)
-            setCopied(false)
-          }}
-          width={520}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (errorModalJob.error) {
-                    navigator.clipboard.writeText(errorModalJob.error)
-                    setCopied(true)
-                    setTimeout(() => setCopied(false), 2000)
-                  }
-                }}
-                className={`${BTN_GHOST} flex items-center gap-1.5`}
-              >
-                {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-                <span>{copied ? '已複製' : '複製原因'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  retry(errorModalJob)
-                  setErrorModalJob(null)
-                }}
-                className={`${BTN_PRIMARY} flex items-center gap-1.5`}
-              >
-                <RotateCw size={14} />
-                <span>重新產生</span>
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-4 text-[13px]">
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-inset/50 p-3 text-[12px]">
-              <div>
-                <span className="text-ink-mut">任務 ID：</span>
-                <span className="font-mono text-ink ml-1">{errorModalJob.id}</span>
-              </div>
-              <div>
-                <span className="text-ink-mut">報表類型：</span>
-                <span className="font-medium text-ink ml-1">{errorModalJob.form.type}</span>
-              </div>
-              <div>
-                <span className="text-ink-mut">建立時間：</span>
-                <span className="text-ink ml-1">{stamp(errorModalJob.createdAt)}</span>
-              </div>
-              <div>
-                <span className="text-ink-mut">來源：</span>
-                <span className="text-ink ml-1">{errorModalJob.source === 'auto' ? '自動排程' : `${errorModalJob.owner} 手動送出`}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[12px] font-semibold text-ink-sub block mb-1.5">完整失敗原因</label>
-              <div className="rounded-xl border border-danger/25 bg-danger/5 p-3.5 font-mono text-[13px] leading-relaxed text-danger select-all whitespace-pre-wrap break-words">
-                {errorModalJob.error || '未知錯誤'}
-              </div>
-            </div>
-
-            {errorModalJob.form.note && (
-              <div className="text-[12px] text-ink-mut">
-                <span className="font-medium">備註：</span>{errorModalJob.form.note}
-              </div>
-            )}
-          </div>
-        </SimpleModal>
-      )}
 
       {/* ── 排程管理彈窗 ── */}
       {showScheduleModal && (
@@ -1069,14 +997,16 @@ export function StatsReport() {
 
 function JobRow({
   j,
+  expanded,
+  onToggle,
   onRetry,
   onDelete,
-  onShowError,
 }: {
   j: Job
+  expanded: boolean
+  onToggle: () => void
   onRetry: () => void
   onDelete: () => void
-  onShowError: (j: Job) => void
 }) {
   const m = STATE_META[j.state]
   const expires = j.createdAt + RETAIN_DAYS * DAY
@@ -1084,59 +1014,94 @@ function JobRow({
   const secs = j.finishedAt ? Math.max(1, Math.round((j.finishedAt - j.createdAt) / 1000)) : 0
   const zip = j.est.files > 1 && j.form.format === 'xlsx'
   const summary = summarize(j.form)
-  const td = 'px-3 py-3 whitespace-nowrap'
+  const td = 'px-3 py-3 whitespace-nowrap align-middle'
+
+  const handleRowClick = () => {
+    if (window.getSelection()?.toString()) return
+    onToggle()
+  }
+
   return (
-    <tr className="border-b border-divider hover:bg-inset/40">
-      <td className={`${td} truncate font-mono text-ink`} title={j.id}>{j.id}</td>
-      <td className={`${td} truncate text-ink`} title={j.form.type}>{j.form.type}</td>
-      <td className={`${td} truncate text-ink-sub`} title={j.form.note}>{j.form.note || '--'}</td>
-      <td className={`${td} truncate text-ink-sub`} title={summary}>{summary}</td>
-      <td className={`${td} text-ink-sub`}>
-        <span className="inline-flex items-center gap-1" title={j.source === 'auto' ? '自動排程產生' : `${j.owner} 手動送出`}>
-          {j.source === 'auto' ? <Bot size={14} /> : <User size={14} />}
-          {j.source === 'auto' ? '自動' : j.owner}
-        </span>
-      </td>
-      <td className={`${td} tabular-nums text-ink`}>{stamp(j.createdAt)}</td>
-      <td className={td}>
-        <span className="inline-flex items-center gap-2" title={j.state === 'done' ? `耗時 ${dur(secs)}` : j.state === 'error' ? j.error : undefined}>
-          <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium text-ink" style={{ background: m.tok.bg }}>
-            <span className="size-1.5 rounded-full" style={{ background: m.tok.fg }} />{m.label}
-          </span>
-          {j.state === 'running' && <span className="text-[12px] tabular-nums text-ink-mut">{j.progress}%</span>}
-        </span>
-      </td>
-      <td className={`${td} truncate`}>
-        {j.state === 'error' && j.error ? (
+    <>
+      <tr
+        onClick={handleRowClick}
+        className={`cursor-pointer border-b border-divider transition-colors ${
+          expanded ? 'bg-inset/50' : 'hover:bg-inset/40'
+        }`}
+      >
+        <td className="pl-2.5 pr-1 py-3 align-middle">
           <button
             type="button"
-            onClick={() => onShowError(j)}
-            className="group flex max-w-full items-center gap-1.5 text-left text-danger hover:underline focus:outline-none"
-            title={`${j.error}（點擊查看完整原因）`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggle()
+            }}
+            title={expanded ? '收合詳細資訊' : '展開來源、備註與條件摘要'}
+            aria-label={expanded ? '收合詳細資訊' : '展開詳細資訊'}
+            className="grid size-6 place-items-center rounded text-ink-mut hover:bg-inset hover:text-ink"
           >
-            <span className="truncate font-medium">{j.error}</span>
+            <ChevronRight size={15} className={`transition-transform ${expanded ? 'rotate-90 text-brand' : ''}`} />
           </button>
-        ) : (
-          <span className="text-ink-mut">—</span>
-        )}
-      </td>
-      <td className={`${td} tabular-nums text-ink`} title={zip ? `${j.est.files} 個檔案（ZIP）` : undefined}>
-        {j.state === 'done' ? fmtSize(j.est.mb) : <span className="text-ink-mut">約 {fmtSize(j.est.mb)}</span>}
-        {zip && <span className="ml-1 text-[12px] text-ink-mut">ZIP</span>}
-      </td>
-      <td className={`${td} tabular-nums`}>
-        {j.state === 'done'
-          ? <span style={leftDays <= 1 ? { color: '#B45309', fontWeight: 600 } : undefined} title={leftDays <= 1 ? (leftDays <= 0 ? '今天到期' : '明天到期') : undefined}>{stamp(expires).slice(0, 5)}</span>
-          : <span className="text-ink-mut">—</span>}
-      </td>
-      <td className="px-3 py-2">
-        <div className="flex items-center justify-end gap-1">
-          {j.state === 'done' && <IconBtn title={zip ? `下載 ZIP（${j.est.files} 檔）` : '下載'} onClick={() => {}}><Download size={15} /></IconBtn>}
-          {j.state === 'error' && <IconBtn title={`重試（${j.error}）`} onClick={onRetry}><RotateCw size={15} /></IconBtn>}
-          {!isActive(j.state) && <IconBtn title="刪除" onClick={onDelete} danger><Trash2 size={15} /></IconBtn>}
-        </div>
-      </td>
-    </tr>
+        </td>
+        <td className={`${td} truncate font-mono text-ink`} title={j.id}>{j.id}</td>
+        <td className={`${td} truncate text-ink`} title={j.form.type}>{j.form.type}</td>
+        <td className={`${td} tabular-nums text-ink`}>{stamp(j.createdAt)}</td>
+        <td className={td}>
+          <span className="inline-flex items-center gap-2" title={j.state === 'done' ? `耗時 ${dur(secs)}` : undefined}>
+            <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium text-ink" style={{ background: m.tok.bg }}>
+              <span className="size-1.5 rounded-full" style={{ background: m.tok.fg }} />{m.label}
+            </span>
+            {j.state === 'running' && <span className="tabular-nums text-ink">{j.progress}%</span>}
+          </span>
+        </td>
+        <td className="px-3 py-3 align-middle whitespace-normal break-words">
+          {j.state === 'error' && j.error ? (
+            <span className="font-medium leading-relaxed text-danger select-text">
+              {j.error}
+            </span>
+          ) : (
+            <span className="text-ink">—</span>
+          )}
+        </td>
+        <td className={`${td} tabular-nums text-ink`} title={zip ? `${j.est.files} 個檔案（ZIP）` : undefined}>
+          {j.state === 'done' ? fmtSize(j.est.mb) : `約 ${fmtSize(j.est.mb)}`}
+          {zip && <span className="ml-1">ZIP</span>}
+        </td>
+        <td className={`${td} tabular-nums text-ink`}>
+          {j.state === 'done'
+            ? <span title={leftDays <= 1 ? (leftDays <= 0 ? '今天到期' : '明天到期') : undefined}>{stamp(expires).slice(0, 5)}</span>
+            : '—'}
+        </td>
+        <td className="px-3 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-end gap-1">
+            {j.state === 'done' && <IconBtn title={zip ? `下載 ZIP（${j.est.files} 檔）` : '下載'} onClick={() => {}}><Download size={15} /></IconBtn>}
+            {j.state === 'error' && <IconBtn title="重新產生" onClick={onRetry}><RotateCw size={15} /></IconBtn>}
+            {!isActive(j.state) && <IconBtn title="刪除" onClick={onDelete} danger><Trash2 size={15} /></IconBtn>}
+          </div>
+        </td>
+      </tr>
+
+      {expanded && (
+        <tr className="border-b border-divider bg-inset/35 text-[13px]">
+          <td className="pl-2.5 pr-1 py-3 align-top" />
+          <td className="px-3 py-3 align-top whitespace-normal break-words">
+            <div className="mb-1 font-medium text-ink-sub">來源</div>
+            <div className="inline-flex items-center gap-1.5 text-ink">
+              {j.source === 'auto' ? <Bot size={14} className="shrink-0 text-ink" /> : <User size={14} className="shrink-0 text-ink" />}
+              <span>{j.source === 'auto' ? '自動排程' : `${j.owner}（手動送出）`}</span>
+            </div>
+          </td>
+          <td className="px-3 py-3 align-top whitespace-normal break-words">
+            <div className="mb-1 font-medium text-ink-sub">備註</div>
+            <div className="text-ink">{j.form.note || '--'}</div>
+          </td>
+          <td colSpan={6} className="px-3 py-3 align-top whitespace-normal break-words">
+            <div className="mb-1 font-medium text-ink-sub">條件摘要</div>
+            <div className="leading-relaxed text-ink">{summary}</div>
+          </td>
+        </tr>
+      )}
+    </>
   )
 }
 
