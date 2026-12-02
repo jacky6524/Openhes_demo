@@ -108,10 +108,10 @@ export function RangeInput({ from, to, maxMonths, stepMin = 15, className = '', 
 export function QueryButtons({ onClear, onSearch }: { onClear: () => void; onSearch: () => void }) {
   return (
     <>
-      <button onClick={onClear} className="h-9 rounded-lg border border-border bg-surface px-3 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
+      <button onClick={onClear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
         清除條件
       </button>
-      <button onClick={onSearch} className="h-9 rounded-lg bg-ink px-3 text-[13px] font-semibold text-white hover:opacity-90">
+      <button onClick={onSearch} className="inline-flex h-9 items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-brand-deep transition-colors">
         搜尋
       </button>
     </>

@@ -206,8 +206,8 @@ export function DeviceRecord() {
               <input value={draft.dcuText} onChange={(e) => set('dcuText', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} placeholder="DCU編號／序號" className={`${BOX} w-[170px]`} />
             </F>
           )}
-          <button onClick={clear} className="rounded-lg border border-border bg-surface px-3 py-2 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">清除條件</button>
-          <button onClick={apply} className="rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-white hover:opacity-90">搜尋</button>
+          <button onClick={clear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">清除條件</button>
+          <button onClick={apply} className="inline-flex h-9 items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-brand-deep transition-colors">搜尋</button>
         </div>
       </div>
 

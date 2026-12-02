@@ -82,10 +82,10 @@ export function InstantQuery() {
             placeholder={`請輸入${MODES.find((x) => x.key === mode)!.label}`}
             className={`${BOX} w-[480px]`}
           />
-          <button onClick={clear} className="rounded-lg border border-border bg-surface px-3 py-2 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
+          <button onClick={clear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
             清除條件
           </button>
-          <button onClick={search} className="rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-white hover:opacity-90">
+          <button onClick={search} className="inline-flex h-9 items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-brand-deep transition-colors">
             搜尋
           </button>
         </div>
