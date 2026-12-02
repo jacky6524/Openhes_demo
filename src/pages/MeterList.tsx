@@ -6,7 +6,7 @@ import {
   METER_LIST_ROWS, METER_CATEGORIES, MODULE_MODELS, METER_GROUPS,
   type MeterListRow,
 } from '@/data/dcuListPage'
-import { Th, StatusPill, EventBadge, ONLINE_LABELS, SortHead, StampLines, ListTh, OneLine, TwoLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
+import { Th, StatusPill, ONLINE_LABELS, SortHead, StampLines, ListTh, OneLine, TwoLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
 import { STICKY_TH, useInfiniteRows } from '@/components/shared/Tabs'
 import { MeterDetailModal } from '@/components/dcu/MeterDetailModal'
 import { MeterSettingsModal } from '@/components/dcu/MeterSettingsModal'
@@ -251,8 +251,8 @@ export function MeterList() {
                   <td className={`${LIST_TD} leading-snug tabular-nums`} style={{ color: stale(m.lastMnSameDay) }}>{m.lastMn ? <StampLines value={hm(m.lastMn)} /> : '--'}</td>
                   <td className={LIST_TD}>
                     <div className="flex items-center justify-end gap-2">
-                      <button onClick={() => setDetailMeter(m.meterNo)} title={m.eventCount ? `詳細資料（${m.eventCount} 筆事件）` : '詳細資料'} className="text-ink-mut hover:text-brand">
-                        <EventBadge count={m.eventCount}><ClipboardList size={15} /></EventBadge>
+                      <button onClick={() => setDetailMeter(m.meterNo)} title="詳細資料" className="text-ink-mut hover:text-brand">
+                        <ClipboardList size={15} />
                       </button>
                       {/* 2026-10-01 業主意見：齒輪功能暫不啟用 → 疊禁止符號，仍可點開瀏覽（彈窗上方說明、操作停用） */}
                       <button onClick={() => setSettingsRow(m)} title="裝置設定（暫不啟用，僅供瀏覽）" className="relative inline-grid place-items-center text-ink-mut hover:text-brand">

@@ -134,13 +134,13 @@ export function RolePermission() {
               />
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
+            <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
               {shownRoles.map((r) => (
                 <div
                   key={r.code}
                   onClick={() => pickRole(r.code)}
                   className={[
-                    'group relative flex h-10 shrink-0 cursor-pointer items-center rounded-md px-4 text-[16px] font-medium text-ink',
+                    'group relative flex h-10 shrink-0 cursor-pointer items-center justify-between rounded-md px-3 text-[14px] font-medium text-ink',
                     r.code === selected ? 'bg-brand-soft' : 'hover:bg-inset',
                   ].join(' ')}
                 >
@@ -178,7 +178,7 @@ export function RolePermission() {
             <button
               onClick={save}
               disabled={!dirty}
-              className="rounded-lg bg-brand px-3 py-1.5 text-[14px] font-semibold text-white hover:bg-brand-deep disabled:opacity-40 disabled:hover:bg-brand"
+              className="rounded-lg bg-[#1F2939] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40 disabled:hover:opacity-40"
             >
               儲存變更
             </button>

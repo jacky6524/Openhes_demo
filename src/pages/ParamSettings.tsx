@@ -96,7 +96,7 @@ export function ParamSettings() {
               onClick={save}
               disabled={!dirty || hasError}
               title={hasError ? '請先修正標紅的欄位' : undefined}
-              className="rounded-lg bg-brand px-3 py-1.5 text-[14px] font-semibold text-white hover:bg-brand-deep disabled:opacity-40 disabled:hover:bg-brand"
+              className="rounded-lg bg-[#1F2939] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40 disabled:hover:opacity-40"
             >
               儲存變更{dirty && ` (${changed.length})`}
             </button>

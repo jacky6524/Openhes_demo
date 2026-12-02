@@ -29,7 +29,7 @@ export function SearchButtons({
       <button
         type="button"
         onClick={onSearch}
-        className="inline-flex h-9 items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-brand-deep transition-colors"
+        className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1F2939] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
       >
         {searchLabel}
       </button>

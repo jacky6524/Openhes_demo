@@ -72,8 +72,8 @@ export function DcuSettingsModal({ dcu, onClose, mode = '正常模式' }: { dcu:
               }}
               disabled={tab !== 'remote'}
               title={tab === 'remote' ? '送出並儲存設定' : '暫不啟用，無法儲存'}
-              className={`rounded-lg bg-brand px-4 py-1.5 text-[13px] font-medium text-white transition-opacity ${
-                tab === 'remote' ? 'hover:bg-brand-deep cursor-pointer' : 'opacity-40 cursor-not-allowed'
+              className={`rounded-lg bg-[#1F2939] px-4 py-1.5 text-[13px] font-medium text-white transition-opacity ${
+                tab === 'remote' ? 'hover:opacity-90 cursor-pointer' : 'opacity-40 cursor-not-allowed'
               }`}
             >
               送出

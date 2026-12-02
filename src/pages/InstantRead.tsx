@@ -208,7 +208,7 @@ function TaskPanel({ base }: { base: ReadTask[] }) {
         <Field label="排程時間">
           <RangeInput from={draft.from} to={draft.to} onChange={(from, to) => setDraft({ from, to })} />
         </Field>
-        <button onClick={() => setSched(draft)} className="inline-flex h-9 items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-brand-deep transition-colors">
+        <button onClick={() => setSched(draft)} className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1F2939] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">
           搜尋
         </button>
         <button

@@ -104,7 +104,7 @@ export function ReadPerformance() {
           </div>
         </label>
         <button onClick={clear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">清除條件</button>
-        <button onClick={apply} className="inline-flex h-9 items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-brand-deep transition-colors">搜尋</button>
+        <button onClick={apply} className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1F2939] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">搜尋</button>
       </div>
 
       <div className="rounded-card bg-surface border border-border shadow-card px-4 py-4">

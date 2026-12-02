@@ -111,70 +111,70 @@ export function DeviceGroups() {
       </div>
 
       <div className="flex flex-1 min-h-0 gap-4 items-stretch">
-        {/* 左：群組列表（樹狀） */}
-        <aside className="flex h-full min-h-0 w-[320px] shrink-0 flex-col rounded-card border border-border bg-surface shadow-card">
-          <div className="flex shrink-0 items-center justify-between border-b border-divider px-4 py-3">
-            <h3 className="text-[15px] font-semibold text-ink">群組列表</h3>
-            <button onClick={() => setModal({ type: 'create' })} className="rounded-md bg-brand-soft-hover px-3 py-1.5 text-[13px] font-semibold text-danger hover:opacity-80">
+        {/* 左：群組列表（樹狀，樣式比照角色列表） */}
+        <aside className="flex h-full min-h-0 w-[320px] shrink-0 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-card">
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-divider px-4">
+            <h3 className="text-[16px] font-semibold text-ink">群組列表</h3>
+            <button onClick={() => setModal({ type: 'create' })} className="rounded-lg bg-brand-soft px-3 py-1.5 text-[14px] font-semibold text-brand hover:bg-brand-soft-hover">
               建立群組
             </button>
           </div>
-          <div className="shrink-0 p-3">
-            <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-mut" />
+          <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+            <div className="flex shrink-0 items-center gap-1 rounded-md bg-bg py-2.5 pl-3 pr-2">
+              <Search size={16} className="shrink-0 text-ink-mut" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="關鍵字搜尋"
-                className="w-full rounded-md border border-border/70 bg-inset px-3 py-2 pl-9 text-[13px] text-ink placeholder:text-ink-mut focus:border-brand focus:bg-surface focus:outline-none transition-colors"
+                placeholder="搜尋"
+                className="w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-mut"
               />
             </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
-            {KINDS.map(({ key, label }, i) => {
-              const shown = groups[key].filter((g) => g.name.toLowerCase().includes(needle))
-              return (
-                <div key={key} className={i > 0 ? 'mt-2 border-t border-divider pt-2' : ''}>
-                  <button
-                    onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-bold text-ink hover:bg-inset"
-                  >
-                    <span className="text-ink-sub">{open[key] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</span>
-                    <span>{label}</span>
-                    <span className="text-[13px] font-semibold text-ink-mut">({groups[key].length})</span>
-                  </button>
-                  {open[key] && (
-                    <ul className="flex flex-col gap-0.5">
-                      {shown.map((g) => {
-                        const active = sel?.kind === key && sel.name === g.name
-                        return (
-                          <li key={g.name}>
-                            <div
-                              onClick={() => pick(key, g.name)}
-                              className={[
-                                'group flex cursor-pointer items-center justify-between rounded-lg py-2 pl-8 pr-3 text-[13px] font-semibold',
-                                active ? 'bg-brand-soft-hover text-ink' : 'text-ink-sub hover:bg-inset',
-                              ].join(' ')}
-                            >
-                              <span className="flex items-center gap-2"><KindTag kind={key} />{g.name}</span>
-                              <span className="flex items-center gap-2 text-ink-mut opacity-0 group-hover:opacity-100">
-                                <button title="編輯群組" onClick={(e) => { e.stopPropagation(); setModal({ type: 'edit', kind: key, name: g.name }) }} className="hover:text-brand">
-                                  <Pencil size={14} />
-                                </button>
-                                <button title="刪除群組" onClick={(e) => { e.stopPropagation(); setModal({ type: 'delete', kind: key, name: g.name }) }} className="hover:text-danger">
-                                  <Trash2 size={14} />
-                                </button>
-                              </span>
-                            </div>
-                          </li>
-                        )
-                      })}
-                      {shown.length === 0 && <li className="py-2 pl-10 text-[12px] text-ink-mut">沒有符合的群組</li>}
-                    </ul>
-                  )}
-                </div>
-              )
-            })}
+            <div className="min-h-0 flex-1 overflow-auto">
+              {KINDS.map(({ key, label }, i) => {
+                const shown = groups[key].filter((g) => g.name.toLowerCase().includes(needle))
+                return (
+                  <div key={key} className={i > 0 ? 'mt-2 border-t border-divider pt-2' : ''}>
+                    <button
+                      onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-[15px] font-bold text-ink hover:bg-inset"
+                    >
+                      <span className="text-ink-sub">{open[key] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</span>
+                      <span>{label}</span>
+                      <span className="text-[13px] font-semibold text-ink-mut">({groups[key].length})</span>
+                    </button>
+                    {open[key] && (
+                      <ul className="mt-1 flex flex-col gap-1">
+                        {shown.map((g) => {
+                          const active = sel?.kind === key && sel.name === g.name
+                          return (
+                            <li key={g.name}>
+                              <div
+                                onClick={() => pick(key, g.name)}
+                                className={[
+                                  'group relative flex h-10 cursor-pointer items-center justify-between rounded-md pl-8 pr-3 text-[14px] font-medium text-ink',
+                                  active ? 'bg-brand-soft' : 'hover:bg-inset',
+                                ].join(' ')}
+                              >
+                                <span className="flex min-w-0 flex-1 items-center gap-2 truncate"><KindTag kind={key} /><span className="truncate">{g.name}</span></span>
+                                <span className="hidden items-center group-hover:flex" onClick={(e) => e.stopPropagation()}>
+                                  <button title="編輯群組" onClick={() => setModal({ type: 'edit', kind: key, name: g.name })} className="grid h-6 w-6 place-items-center rounded-xl text-ink-sub hover:text-brand">
+                                    <Pencil size={16} />
+                                  </button>
+                                  <button title="刪除群組" onClick={() => setModal({ type: 'delete', kind: key, name: g.name })} className="grid h-6 w-6 place-items-center rounded-xl text-ink-sub hover:text-brand">
+                                    <Trash2 size={16} />
+                                  </button>
+                                </span>
+                              </div>
+                            </li>
+                          )
+                        })}
+                        {shown.length === 0 && <li className="py-2 pl-10 text-[13px] text-ink-mut">沒有符合的群組</li>}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </aside>
 

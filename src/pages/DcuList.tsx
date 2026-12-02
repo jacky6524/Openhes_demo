@@ -6,7 +6,7 @@ import {
   DCU_LIST_ROWS, CHANNELS, COMM_TYPES, DCU_MODELS, DCU_GROUPS,
   type DcuListRow,
 } from '@/data/dcuListPage'
-import { StatusPill, EnabledState, EventBadge, ONLINE_LABELS, FilterHead, MenuItem, ListTh, OneLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
+import { StatusPill, EnabledState, ONLINE_LABELS, FilterHead, MenuItem, ListTh, OneLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
 import { useInfiniteRows } from '@/components/shared/Tabs'
 import { TopologyModal } from '@/components/dcu/TopologyModal'
 import { DcuDetailModal } from '@/components/dcu/DcuDetailModal'
@@ -290,8 +290,8 @@ export function DcuList() {
                   <td className={`${LIST_TD} text-center ${d.whitelisted ? 'text-ink' : 'text-ink-mut'}`}>{d.whitelisted ? 'Y' : 'N'}</td>
                   <td className={LIST_TD}>
                     <div className="flex items-center justify-end gap-2">
-                      <button onClick={() => setDetailSerial(d.serial)} title={d.eventCount ? `詳細資料（${d.eventCount} 筆事件）` : '詳細資料'} className="text-ink-mut hover:text-brand">
-                        <EventBadge count={d.eventCount}><ClipboardList size={15} /></EventBadge>
+                      <button onClick={() => setDetailSerial(d.serial)} title="詳細資料" className="text-ink-mut hover:text-brand">
+                        <ClipboardList size={15} />
                       </button>
                       {/* 2026-10-01 業主意見：齒輪一律標「暫不啟用」（重啟DCU／Ping 也只是示意）；2026-10-16 起「修改模式」也在齒輪內 */}
                       <button onClick={() => setSettingsRow(d)} title="裝置設定（含修改模式；暫不啟用，僅供瀏覽）" className="relative inline-grid place-items-center text-ink-mut hover:text-brand">

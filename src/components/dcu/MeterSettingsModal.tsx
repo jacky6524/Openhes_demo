@@ -35,7 +35,6 @@ export function MeterSettingsModal({ meter, onClose, inactiveNotice = DEFAULT_IN
 }) {
   const [tab, setTab] = useState<TabKey>('edit')
   const tabs = showMode ? TABS : TABS.filter((t) => t.key !== 'mode')
-  const nextTab = tabs[tabs.findIndex((t) => t.key === tab) + 1]
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -61,15 +60,14 @@ export function MeterSettingsModal({ meter, onClose, inactiveNotice = DEFAULT_IN
             <button onClick={onClose} className="rounded-lg border border-border px-4 py-1.5 text-[13px] text-ink-sub hover:bg-inset">
               取消
             </button>
-            {/* 主要動作是「下一頁」，帶到下一個頁籤；最後一頁才是「確定」。
-                暫不啟用時沒有可儲存的內容 → 最後一頁的確定停用（游標顯示禁止符號） */}
+            {/* 暫不啟用時停用送出按鈕（游標顯示禁止符號） */}
             <button
-              onClick={() => (nextTab ? setTab(nextTab.key) : onClose())}
-              disabled={!nextTab && !!inactiveNotice}
-              title={!nextTab && inactiveNotice ? '暫不啟用，無法儲存' : undefined}
-              className="rounded-lg bg-brand px-4 py-1.5 text-[13px] font-medium text-white hover:bg-brand-deep disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-brand"
+              onClick={onClose}
+              disabled={!!inactiveNotice}
+              title={inactiveNotice ? '暫不啟用，無法儲存' : undefined}
+              className="rounded-lg bg-[#1F2939] px-4 py-1.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40"
             >
-              {nextTab ? '下一頁' : '確定'}
+              送出
             </button>
           </div>
         </div>
