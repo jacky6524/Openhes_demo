@@ -2,7 +2,7 @@ import { Card } from '@/components/ui/Card'
 import { TrendArrow, TrendGlyph } from './TrendArrow'
 import { TrendTip } from './TrendTip'
 import { InfoPopover, Note } from './InfoPopover'
-import { useDashboard, useCurrentNode } from '@/store/useDashboard'
+import { useCurrentNode } from '@/store/useDashboard'
 import { fmtInt } from '@/lib/format'
 import { offlineGap } from '@/lib/aggregate'
 import { trendDelta } from '@/lib/trends'
@@ -25,8 +25,6 @@ import { status } from '@/tokens'
  */
 export function RatioCard({ variant }: { variant: 'meter' | 'dcu' }) {
   const node = useCurrentNode()
-  const selected = useDashboard((s) => s.selectedKpi)
-  const selectKpi = useDashboard((s) => s.selectKpi)
   const m = node.metrics
   const dcu = dcuStats(node)
 
@@ -62,8 +60,6 @@ export function RatioCard({ variant }: { variant: 'meter' | 'dcu' }) {
 
   return (
     <Card
-      active={selected === 'connect'}
-      onClick={() => selectKpi('connect')}
       className="group relative grid min-w-0 grid-cols-[minmax(164px,0.46fr)_minmax(0,1fr)] items-end gap-3 p-3 [@media(max-height:943px)]:gap-2.5 [@media(max-height:943px)]:px-2.5 [@media(max-height:943px)]:py-2"
     >
       <ConnBlock {...block} />
