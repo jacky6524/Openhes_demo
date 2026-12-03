@@ -36,11 +36,11 @@ import { status as statusTok } from '@/tokens'
  *   · 欄位與順序：區處及營業區、連線狀態、電號、表號、模組型號、DCU編號、DCU序號、FAN MAC、模組序號、地址、IP、
  *     最後LP時間、最後MN時間、操作（取代 10-16 的順序）。正式機清單**沒有「狀態」欄**，拿掉；「狀態」篩選仍保留
  *   · 模組型號與模組序號拆成兩欄；新增 DCU編號、FAN MAC
- *   · 可排序欄：區處及營業區、電號、表號、模組型號、FAN MAC、地址（同正式機）
+ *   · 可排序欄：區處及營業區、電號、表號、模組型號、FAN MAC（地址排序依業主意見拿掉）
  *   · 連線狀態文字「在線／離線」；區處及營業區格式「02-北南 62」；缺值顯示「-」，時間缺值「--」
  *   · 詳細資料圖示有事件數 badge（> 0 才顯示）
  */
-type SortKey = 'office' | 'elecNo' | 'meterNo' | 'moduleModel' | 'fanMac' | 'address'
+type SortKey = 'office' | 'elecNo' | 'meterNo' | 'moduleModel' | 'fanMac'
 
 const DCU_FIELDS = [
   { key: 'dcuSerial', label: 'DCU序號' },
@@ -224,7 +224,7 @@ export function MeterList() {
                 <ListTh label="DCU序號" />
                 {head('fanMac', 'FAN MAC')}
                 <ListTh label={'模組\n序號'} />
-                <ListTh label="地址" width={170} sort={{ active: sortKey === 'address', dir: sortDir, onClick: () => toggleSort('address') }} />
+                <ListTh label="地址" width={170} />
                 <ListTh label="IP" />
                 <ListTh label={'最後LP\n時間'} />
                 <ListTh label={'最後MN\n時間'} />

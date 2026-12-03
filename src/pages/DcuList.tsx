@@ -37,7 +37,7 @@ import type { DcuRow } from '@/data/dcuList'
  *     頻道組別、連線類型（原「通訊方式」，改回台達用語）、地址、IP、模式、白名單、操作。
  *     台達的勾選欄不加（10-16 起批次修改模式已搬進齒輪）；白名單維持 Y／N、連線狀態維持文字標籤。
  */
-type SortKey = 'serial' | 'code' | 'online' | 'enabled' | 'meterCount' | 'meterOnline' | 'address' | 'office' | 'whitelistOnline' | 'channel' | 'comm' | 'ip' | 'mode'
+type SortKey = 'serial' | 'code' | 'online' | 'enabled' | 'meterCount' | 'meterOnline' | 'office' | 'whitelistOnline' | 'channel' | 'comm' | 'ip' | 'mode'
 type WhitelistFilter = 'ALL' | 'Y' | 'N'
 
 /** 欄位搜尋的可選欄位（設計稿的「搜尋」下拉） */
@@ -233,7 +233,7 @@ export function DcuList() {
                 {head('serial', 'DCU序號')}
                 {head('channel', '頻道\n組別', 'center')}
                 {head('comm', '連線\n類型')}
-                <ListTh label="地址" width={170} sort={{ active: sortKey === 'address', dir: sortDir, onClick: () => toggleSort('address') }} />
+                <ListTh label="地址" width={170} />
                 {head('ip', 'IP')}
                 {head('mode', '模式')}
                 <th ref={whitelistRef} className="sticky top-0 z-10 border-b border-border bg-inset px-2 py-2.5 text-center font-medium whitespace-nowrap">
