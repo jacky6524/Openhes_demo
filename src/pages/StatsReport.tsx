@@ -18,6 +18,7 @@ import { PillTabs } from '@/components/shared/PillTabs'
 import { SimpleModal } from '@/components/shared/SimpleModal'
 import { GroupSelect, MultiSelect } from '@/components/shared/QueryFields'
 import { CASES, caseFullName } from '@/store/useCaseFilter'
+import { OFFICES, officeLabel } from '@/data/offices'
 import { status as statusTok } from '@/tokens'
 
 /**
@@ -51,7 +52,8 @@ const TYPE_META: Record<ReportType, { desc: string; scope: boolean; range: boole
   台電未穩定收值報表: { desc: '區間內收值不穩定（時有時無）的電表，每顆一列並附收值率。', scope: true, range: true },
 }
 
-const OFFICES = ['北市區處', '北縣區處', '北南區處', '北西區處', '桃園區處', '新桃區處', '中市區處', '台南區處', '高市區處'] as const
+/** 區處選項＝正式機 14 個區處（data/offices.ts），顯示「北南(01)」 */
+const OFFICE_OPTIONS = OFFICES.map((o) => officeLabel(o.code))
 const COMM_MODES = ['RF', 'PLC', 'Cellular'] as const
 const METER_CLASSES = ['高壓', '低壓', '表燈'] as const
 const CASE_OPTIONS = CASES.map((c) => ({ value: c.id, label: caseFullName(c) }))
@@ -143,7 +145,7 @@ const emptyForm = (type: ReportType = '電表狀態報表', mode: 'instant' | 's
 
 const EXCEL_ROWS = 1_048_576
 /** mock：各案別電表數 */
-const CASE_METERS: Record<string, number> = { case1: 82_000, case2: 126_000, case3: 64_000, case4: 91_000, case5: 73_000 }
+const CASE_METERS: Record<string, number> = { case2: 126_000, case4: 91_000, case5: 73_000 }
 const days = (f: Form) => {
   if (f.mode === 'schedule') {
     switch (f.scheduleRange) {
@@ -162,7 +164,7 @@ function estimate(f: Form): Estimate {
   const meta = TYPE_META[f.type]
   let meters = (f.cases.length ? f.cases : CASES.map((c) => c.id)).reduce((s, id) => s + (CASE_METERS[id] ?? 0), 0)
   if (meta.scope) {
-    if (f.office) meters = Math.round(meters / 9)
+    if (f.office) meters = Math.round(meters / OFFICES.length)
     if (f.group) meters = Math.min(meters, 20 + (f.group.length * 37) % 400)
   }
   if (f.commMode) meters = Math.round(meters / 3)
@@ -235,7 +237,7 @@ const newId = () => (seq += 0x1f3).toString(16) + 'cde4109fd949ed'
 
 /** 種子任務：仿台達清單——凌晨自動排程（各案別）＋白天手動 */
 const SEED: Array<[ReportType, 'auto' | 'manual', string, number, JobState, string, Partial<Form>]> = [
-  ['DCU狀態報表', 'manual', '114-FET 例行', 1.2, 'done', '', { cases: ['case5'] }],
+  ['DCU狀態報表', 'manual', '113-FET 例行', 1.2, 'done', '', { cases: ['case5'] }],
   ['讀表資料', 'manual', '', 0.3, 'running', '', { dataTypes: ['LP', 'ALT'], cases: ['case2'] }],
   [
     '讀表資料',
@@ -247,16 +249,16 @@ const SEED: Array<[ReportType, 'auto' | 'manual', string, number, JobState, stri
     { dataTypes: ['LP', 'ALT', 'MN'], from: '2026-10-19', to: '2026-11-18' },
   ],
   ['電表狀態報表', 'auto', '每日全案別電表狀態例行報表', 4.1, 'done', '', {}],
-  ['電表狀態報表', 'auto', '四五案電表狀態晨間排程', 4.3, 'done', '', { cases: ['case2'] }],
-  ['DCU狀態報表', 'auto', '四五案 DCU 狀態每日例行報表', 4.4, 'done', '', { cases: ['case2'] }],
+  ['電表狀態報表', 'auto', '四五案電表狀態晨間排程', 4.3, 'done', '', { cases: ['case4', 'case5'] }],
+  ['DCU狀態報表', 'auto', '四五案 DCU 狀態每日例行報表', 4.4, 'done', '', { cases: ['case4', 'case5'] }],
   ['電表讀表問題報表', 'auto', '電表讀表問題近3日自動追蹤', 4.7, 'done', '', {}],
   ['台電未穩定收值報表', 'auto', '台電未穩定收值每週追蹤報表', 5.0, 'done', '', {}],
-  ['讀表資料', 'manual', '北南區處 LP 抽查', 5.3, 'error', '查詢逾時：資料量過大，請縮短區間或分案別產生', { dataTypes: ['LP'], from: '2026-10-19', to: '2026-11-18' }],
+  ['讀表資料', 'manual', '北南(01) LP 抽查', 5.3, 'error', '查詢逾時：資料量過大，請縮短區間或分案別產生', { dataTypes: ['LP'], from: '2026-10-19', to: '2026-11-18' }],
   ['台電DR執行清單', 'manual', '', 6.2, 'done', '', { drDays: '3' }],
-  ['電表狀態報表', 'auto', '一案電表狀態例行報表', 28.3, 'done', '', { cases: ['case1'] }],
+  ['電表狀態報表', 'auto', '二案電表狀態例行報表', 28.3, 'done', '', { cases: ['case2'] }],
   ['電表狀態報表', 'auto', '四案電表狀態例行報表', 28.5, 'done', '', { cases: ['case4'] }],
   ['註冊錯誤報表', 'manual', '1117', 50.1, 'done', '', {}],
-  ['DCU狀態報表', 'auto', '四五案 DCU 狀態每日例行報表', 52.3, 'done', '', { cases: ['case2'] }],
+  ['DCU狀態報表', 'auto', '四五案 DCU 狀態每日例行報表', 52.3, 'done', '', { cases: ['case4', 'case5'] }],
   ['電表狀態報表', 'auto', '每日全案別電表狀態例行報表', 148.2, 'done', '', {}],
   ['讀表資料', 'manual', '月報對帳', 160.0, 'done', '', { dataTypes: ['MN'], from: '2026-10-01', to: '2026-10-31' }],
 ]
@@ -302,7 +304,7 @@ const SEED_SCHEDULES: Schedule[] = [
     id: 'sch-02',
     name: '四五案 DCU 狀態每日例行報表',
     type: 'DCU狀態報表',
-    cases: ['case2'],
+    cases: ['case4', 'case5'],
     office: '',
     group: '',
     freq: 'daily',
@@ -636,7 +638,7 @@ export function StatsReport() {
             <Labeled label="區處">
               <select value={form.office} onChange={(e) => set('office', e.target.value)} className={`${CTL} w-[130px]`}>
                 <option value="">全部</option>
-                {OFFICES.map((o) => <option key={o}>{o}</option>)}
+                {OFFICE_OPTIONS.map((o) => <option key={o}>{o}</option>)}
               </select>
             </Labeled>
 

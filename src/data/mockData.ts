@@ -4,10 +4,11 @@ import { overallHealth } from '@/lib/health'
 import { townRoster } from '@/data/geo/geo'
 import {
   CASES,
-  CASE_COUNTY_MAP,
+  CASE_OFFICE_MAP,
   getFilterSnapshot,
-  type SelectedCountiesByCase,
+  type SelectedOfficesByCase,
 } from '@/store/useCaseFilter'
+import { OFFICE_BY_CODE } from '@/data/offices'
 
 /* ---------- seeded PRNG (deterministic mock) ---------- */
 function mulberry32(seed: number) {
@@ -191,41 +192,43 @@ function buildCounty(c: (typeof COUNTIES)[number], isDeployed: boolean, weight =
 
 /* ---------- public tree + helpers ---------- */
 
-/** 各縣市橫跨的總案別數，用於跨案別縣市的比例縮放 */
-const TOTAL_CASES_BY_COUNTY: Record<string, number> = {}
+/** 每個縣市被幾個「案別×區處」涵蓋，用於部分勾選時的比例縮放（區處→縣市見 data/offices.ts） */
+const countySlots = (code: string) => OFFICE_BY_CODE[code]?.counties ?? []
+const TOTAL_SLOTS_BY_COUNTY: Record<string, number> = {}
 for (const c of CASES) {
-  for (const cid of CASE_COUNTY_MAP[c.id] ?? []) {
-    TOTAL_CASES_BY_COUNTY[cid] = (TOTAL_CASES_BY_COUNTY[cid] ?? 0) + 1
+  for (const code of CASE_OFFICE_MAP[c.id] ?? []) {
+    for (const cid of countySlots(code)) TOTAL_SLOTS_BY_COUNTY[cid] = (TOTAL_SLOTS_BY_COUNTY[cid] ?? 0) + 1
   }
 }
 
-export function buildTaiwanTree(selectedCountiesByCase?: SelectedCountiesByCase): {
+export function buildTaiwanTree(selectedOfficesByCase?: SelectedOfficesByCase): {
   root: RegionNode
   index: Record<string, RegionNode>
   countyNodes: RegionNode[]
 } {
-  const snapshot = selectedCountiesByCase ? getFilterSnapshot(selectedCountiesByCase) : null
+  const snapshot = selectedOfficesByCase ? getFilterSnapshot(selectedOfficesByCase) : null
   const hasFilter = !!(snapshot && !snapshot.isAllSelected && !snapshot.isEmpty)
 
   const checkedCasesByCounty: Record<string, number> = {}
-  if (hasFilter && selectedCountiesByCase) {
+  if (hasFilter && selectedOfficesByCase) {
     for (const c of CASES) {
-      selectedCountiesByCase[c.id]?.forEach((cid) => {
-        checkedCasesByCounty[cid] = (checkedCasesByCounty[cid] ?? 0) + 1
+      selectedOfficesByCase[c.id]?.forEach((code) => {
+        for (const cid of countySlots(code)) checkedCasesByCounty[cid] = (checkedCasesByCounty[cid] ?? 0) + 1
       })
     }
   }
 
   const counties = COUNTIES.map((c) => {
     if (!hasFilter) {
-      // 未篩選或全選：依預設（TTT 台東為未部署）
-      return buildCounty(c, c.deployed !== false, 1)
+      // 未篩選或全選：依預設（TTT 台東為未部署）；不在任何案別區處的縣市一律視為未部署（2026-12-03），
+      // 「全部」才會等於各案區處加總，取消單一區處時只少那一塊
+      return buildCounty(c, c.deployed !== false && (TOTAL_SLOTS_BY_COUNTY[c.id] ?? 0) > 0, 1)
     }
     const checkedCount = checkedCasesByCounty[c.id] ?? 0
     if (checkedCount <= 0) {
       return buildCounty(c, false, 0)
     }
-    const totalCount = TOTAL_CASES_BY_COUNTY[c.id] ?? 1
+    const totalCount = TOTAL_SLOTS_BY_COUNTY[c.id] ?? 1
     return buildCounty(c, true, checkedCount / totalCount)
   })
   const root = finalize({
@@ -254,8 +257,8 @@ export const TAIWAN: RegionNode = initialTree.root
 export const COUNTY_NODES: RegionNode[] = initialTree.countyNodes
 
 /** 依目前套用的案別與縣市動態重算全台樹與索引 */
-export function updateTaiwanTree(selectedCountiesByCase?: SelectedCountiesByCase) {
-  const next = buildTaiwanTree(selectedCountiesByCase)
+export function updateTaiwanTree(selectedOfficesByCase?: SelectedOfficesByCase) {
+  const next = buildTaiwanTree(selectedOfficesByCase)
   currentIndex = next.index
   return next
 }

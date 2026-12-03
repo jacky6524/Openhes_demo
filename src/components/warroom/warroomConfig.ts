@@ -20,6 +20,15 @@ export const SEVERITY_STROKE = {
   warn: health.warning.stroke,
   alert: health.alert.stroke,
 } as const
+/**
+ * 區域色塊用色：範圍內沒有 DCU（例如被頂欄案別區處篩掉、或不在任何案別）→ 無資料灰，
+ * 否則依嚴重度。2026-12-03 DCU總覽跟著頂欄篩選後新增。
+ */
+export function polyColors(stat?: { dcuTotal: number; severity: keyof typeof SEVERITY_COLOR }) {
+  if (stat && stat.dcuTotal === 0) return { sevColor: MAP_NO_DATA, sevStroke: MAP_NO_DATA_STROKE }
+  const sev = stat?.severity ?? 'normal'
+  return { sevColor: SEVERITY_COLOR[sev], sevStroke: SEVERITY_STROKE[sev] }
+}
 /** 文字用的高彩度變體（色塊太淡時用，例如列表的狀態文字） */
 export const SEVERITY_ACCENT = {
   normal: health.good.accent,
@@ -153,3 +162,4 @@ export const AREA_HOVER_FILL_OPACITY = 0.3
 
 /** 無資料 / 未部署區域（比照系統總覽的斜線紋底色） */
 export const MAP_NO_DATA = '#ECE7E9'
+export const MAP_NO_DATA_STROKE = '#D9D0D3'

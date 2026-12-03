@@ -7,6 +7,8 @@
  */
 
 import { townRoster, townsGeo } from './geo/geo'
+import { CASE_OFFICE_MAP, CITY_OFFICE, OFFICE_BY_CODE, slotKey, slotsOfCity } from './offices'
+import { useCaseFilter, type SelectedOfficesByCase } from '@/store/useCaseFilter'
 
 export interface CityDef { name: string; districts: { name: string; center: [number, number] }[] }
 
@@ -146,6 +148,8 @@ export interface Dcu {
   code: string // 編號
   office: string // 台電區處（＝電號前兩碼 + 區處名）
   officeCode: string // 區處代碼兩碼
+  /** 所屬「案別×區處」（例如 case4:16）；縣市不在任何案別時為 ''（2026-12-03 頂欄案別區處篩選用） */
+  slot: string
   model: string // 設備型號
 }
 export interface Meter {
@@ -164,6 +168,8 @@ export interface Meter {
   lastLpMins: number
   lastMn: string // 最後 MN（午夜讀表）時間，每日 1 筆
   lastMnMins: number
+  /** 所屬「案別×區處」＝白名單應屬 DCU 的 slot（建完 fleet 後補上） */
+  slot?: string
 }
 
 /* ---------- demo 時間基準 ----------
@@ -222,35 +228,8 @@ const CITY_CODE: Record<string, string> = {
   台中市: 'TCH', 彰化縣: 'CHA', 南投縣: 'NAN', 雲林縣: 'YUN', 嘉義市: 'CYI', 嘉義縣: 'CYQ', 台南市: 'TNN',
   高雄市: 'KHH', 屏東縣: 'PIF', 宜蘭縣: 'ILA', 花蓮縣: 'HUA', 台東縣: 'TTT', 澎湖縣: 'PEN', 金門縣: 'KMN', 連江縣: 'LNN',
 }
-/**
- * 縣市 → 台電區處（代碼＝電號前兩碼）。原四縣市的代碼沿用，其餘為 demo 編排。
- * TODO: 上線改由 API 的區處欄位提供
- */
-const CITY_OFFICE: Record<string, { code: string; name: string }> = {
-  台北市: { code: '01', name: '北市區處' },
-  新北市: { code: '02', name: '北縣區處' },
-  基隆市: { code: '03', name: '基隆區處' },
-  宜蘭縣: { code: '04', name: '宜蘭區處' },
-  台中市: { code: '05', name: '中市區處' },
-  桃園市: { code: '06', name: '桃園區處' },
-  新竹市: { code: '07', name: '新桃區處' },
-  新竹縣: { code: '07', name: '新桃區處' },
-  高雄市: { code: '08', name: '高市區處' },
-  苗栗縣: { code: '09', name: '苗栗區處' },
-  彰化縣: { code: '10', name: '彰化區處' },
-  南投縣: { code: '11', name: '南投區處' },
-  雲林縣: { code: '12', name: '雲林區處' },
-  嘉義市: { code: '13', name: '嘉義區處' },
-  嘉義縣: { code: '13', name: '嘉義區處' },
-  台南市: { code: '14', name: '台南區處' },
-  屏東縣: { code: '15', name: '屏東區處' },
-  花蓮縣: { code: '16', name: '花蓮區處' },
-  台東縣: { code: '17', name: '台東區處' },
-  澎湖縣: { code: '18', name: '澎湖區處' },
-  金門縣: { code: '19', name: '金門區處' },
-  連江縣: { code: '20', name: '馬祖區處' },
-}
-export const officeOf = (city: string) => CITY_OFFICE[city] ?? { code: '00', name: '未指定區處' }
+/** 縣市 → 台電區處（代碼＝電號前兩碼），對照表在 data/offices.ts（2026-12-03 依正式機更新） */
+export const officeOf = (city: string) => CITY_OFFICE[city] ?? { code: '00', name: '未指定' }
 /** DCU 設備型號（demo 用；抽屜標題以 () 呈現） */
 const DCU_MODELS = ['DCU-132', 'DCU-140', 'DCU-150S', 'DCU-160N']
 const STREETS = ['中山', '中正', '民生', '建國', '復興', '和平', '信義', '文化', '光明', '成功']
@@ -302,13 +281,17 @@ function buildFleet() {
         const address = `${city.name}${d.name}${STREETS[Math.floor(stNo() * STREETS.length)]}路${1 + Math.floor(stNo() * 480)}號`
         // 連線者最後連線在數分鐘內；斷線者停在數小時～三天前
         const lastSeenMins = online ? 1 + Math.floor(r() * 28) : 65 + Math.floor(r() * 4200)
-        const office = officeOf(city.name)
+        // 案別×區處：縣市被多個組合涵蓋時（例如台北市＝北南／北北 × 二四五案）依 id 雜湊平均分配，不動亂數序列
+        const slots = slotsOfCity(city.name)
+        const slot = slots.length ? slots[hash(id + ':slot') % slots.length] : null
+        const office = slot ? { code: slot.officeCode, name: OFFICE_BY_CODE[slot.officeCode].name } : officeOf(city.name)
         const dcu: Dcu = {
           id, lng, lat, online, city: city.name, district: d.name,
           lastSeen: stampOf(lastSeenMins), lastSeenMins,
           freq, state, serial: serialFrom(id), address,
           code: `${CITY_CODE[city.name] ?? 'FDC'}-${pad(dcuSeq, 4)}`,
-          office: `${office.code}${office.name}`, officeCode: office.code,
+          office: `${office.code} ${office.name}`, officeCode: office.code,
+          slot: slot ? slotKey(slot.caseId, slot.officeCode) : '',
           model: DCU_MODELS[hash(id + ':model') % DCU_MODELS.length],
         }
         dcus.push(dcu)
@@ -402,10 +385,26 @@ function buildFleet() {
 }
 
 const FLEET = buildFleet()
-export const DCUS = FLEET.dcus
-export const METERS = FLEET.meters
-export const dcuById = new Map(DCUS.map((d) => [d.id, d]))
-export const meterById = new Map(METERS.map((m) => [m.id, m]))
+// 電表的案別×區處＝白名單應屬 DCU 的 slot
+{
+  const slotOf = new Map(FLEET.dcus.map((d) => [d.id, d.slot]))
+  for (const m of FLEET.meters) m.slot = slotOf.get(m.expectedDcuId) ?? ''
+}
+/** 全部裝置（不受頂欄篩選影響）；查單台用 dcuById／meterById */
+export const ALL_DCUS = FLEET.dcus
+export const ALL_METERS = FLEET.meters
+export const dcuById = new Map(ALL_DCUS.map((d) => [d.id, d]))
+export const meterById = new Map(ALL_METERS.map((m) => [m.id, m]))
+
+/**
+ * 頂欄案別區處篩選後的裝置 —— 2026-12-03 起 DCU總覽跟著頂欄篩選。
+ * 用 `export let`（live binding），篩選變動時重建；下面的統計與範圍查詢一律讀這組。
+ * 不在任何案別的縣市（slot=''）一律不顯示，讓「全部」＝三案區處加總，取消單一區處只少那一塊。
+ */
+export let DCUS: Dcu[] = []
+export let METERS: Meter[] = []
+/** 全部歸屬錯誤電表（實際收容 ≠ 白名單應屬）；統計一律排除停用 */
+export let MISASSIGNED_METERS: Meter[] = []
 
 /** 縣市／行政區索引 —— 全台補齊後裝置量變大，範圍查詢與統計不再每次掃整個陣列 */
 function groupBy<T>(arr: T[], key: (x: T) => string) {
@@ -413,39 +412,65 @@ function groupBy<T>(arr: T[], key: (x: T) => string) {
   for (const x of arr) { const k = key(x); let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(x) }
   return m
 }
-const dcusByCity = groupBy(DCUS, (d) => d.city)
-const dcusByDistrict = groupBy(DCUS, (d) => d.city + ':' + d.district)
-const metersByCity = groupBy(METERS, (m) => m.city)
-const metersByDistrict = groupBy(METERS, (m) => m.city + ':' + m.district)
-
-const metersByDcu = new Map<string, Meter[]>()
-for (const m of METERS) { if (!metersByDcu.has(m.dcuId)) metersByDcu.set(m.dcuId, []); metersByDcu.get(m.dcuId)!.push(m) }
-export const metersOfDcu = (id: string) => metersByDcu.get(id) ?? []
-export const offlineMetersOfDcu = (id: string) => metersOfDcu(id).filter((m) => !m.online)
-
+let dcusByCity = new Map<string, Dcu[]>()
+let dcusByDistrict = new Map<string, Dcu[]>()
+let metersByCity = new Map<string, Meter[]>()
+let metersByDistrict = new Map<string, Meter[]>()
+let metersByDcu = new Map<string, Meter[]>()
 /* ---------- 歸屬錯誤（實際收容 ≠ 白名單應屬），分兩個方向 ----------
    他台連入 (in) ：實際收容於本台、白名單卻應屬別台 —— 從 metersByDcu 查
    連入他台 (out)：白名單應屬本台、實際卻跑去別台 —— 從 metersByExpected 查
    兩者是同一顆電表的一體兩面：對 A 是 out，對 B 就是 in。 */
-const metersByExpected = new Map<string, Meter[]>()
-for (const m of METERS) {
-  if (m.expectedDcuId === m.dcuId) continue
-  if (!metersByExpected.has(m.expectedDcuId)) metersByExpected.set(m.expectedDcuId, [])
-  metersByExpected.get(m.expectedDcuId)!.push(m)
+let metersByExpected = new Map<string, Meter[]>()
+/** 白名單應屬本台的「全部」電表（含正常歸屬與連入他台）—— 統計基準 */
+let metersByWhitelist = new Map<string, Meter[]>()
+const meterCountCache = new Map<string, number>()
+
+/** 篩選版本號：每次重建 +1，畫面用它當 key／依賴重新計算 */
+export let fleetVersion = 0
+
+function rebuildFleet(allowed: Set<string> | null) {
+  const ok = (slot: string | undefined) => !!slot && (!allowed || allowed.has(slot))
+  DCUS = ALL_DCUS.filter((d) => ok(d.slot))
+  METERS = ALL_METERS.filter((m) => ok(m.slot))
+  dcusByCity = groupBy(DCUS, (d) => d.city)
+  dcusByDistrict = groupBy(DCUS, (d) => d.city + ':' + d.district)
+  metersByCity = groupBy(METERS, (m) => m.city)
+  metersByDistrict = groupBy(METERS, (m) => m.city + ':' + m.district)
+  metersByDcu = groupBy(METERS, (m) => m.dcuId)
+  metersByExpected = groupBy(METERS.filter((m) => m.expectedDcuId !== m.dcuId), (m) => m.expectedDcuId)
+  metersByWhitelist = groupBy(METERS, (m) => m.expectedDcuId)
+  MISASSIGNED_METERS = METERS.filter((m) => m.dcuId !== m.expectedDcuId && !m.disabled)
+  meterCountCache.clear()
+  fleetVersion++
 }
+
+/** 頂欄勾選 → 允許的 slot 集合；全選回傳 null（不限） */
+function allowedSlots(byCase: SelectedOfficesByCase): Set<string> | null {
+  const out = new Set<string>()
+  let all = true
+  for (const [caseId, codes] of Object.entries(CASE_OFFICE_MAP)) {
+    const picked = byCase[caseId]
+    for (const code of codes) {
+      if (picked?.has(code)) out.add(slotKey(caseId, code))
+      else all = false
+    }
+  }
+  return all ? null : out
+}
+
+rebuildFleet(allowedSlots(useCaseFilter.getState().selectedOfficesByCase))
+// 在 React 元件訂閱之前先訂閱 → 篩選變動時資料先重建、畫面再重繪
+useCaseFilter.subscribe((st, prev) => {
+  if (st.selectedOfficesByCase !== prev.selectedOfficesByCase) rebuildFleet(allowedSlots(st.selectedOfficesByCase))
+})
+
+export const metersOfDcu = (id: string) => metersByDcu.get(id) ?? []
+export const offlineMetersOfDcu = (id: string) => metersOfDcu(id).filter((m) => !m.online)
 /** 白名單應屬本台、實際卻收容於別台的電表（連入他台） */
 export const metersExpectedOf = (id: string) => metersByExpected.get(id) ?? []
-
-/** 白名單應屬本台的「全部」電表（含正常歸屬與連入他台）—— 統計基準 */
-const metersByWhitelist = new Map<string, Meter[]>()
-for (const m of METERS) {
-  if (!metersByWhitelist.has(m.expectedDcuId)) metersByWhitelist.set(m.expectedDcuId, [])
-  metersByWhitelist.get(m.expectedDcuId)!.push(m)
-}
 export const metersExpectedAll = (id: string) => metersByWhitelist.get(id) ?? []
 
-/** 全部歸屬錯誤電表（實際收容 ≠ 白名單應屬）；統計一律排除停用 */
-export const MISASSIGNED_METERS = METERS.filter((m) => m.dcuId !== m.expectedDcuId && !m.disabled)
 /** 某縣市（可再限行政區）的歸屬錯誤電表，依電表所在地判定 */
 export function misassignedInCity(city: string, district = ''): Meter[] {
   return MISASSIGNED_METERS.filter((m) => m.city === city && (!district || m.district === district))
@@ -489,7 +514,6 @@ export function metersInScope(level: 'taiwan' | 'city', city: string, district: 
 }
 
 /** 某縣市（可再限行政區）的電表數，依電表所在地、排除停用（與歸屬錯誤數同一口徑）；hover 用，有快取 */
-const meterCountCache = new Map<string, number>()
 export function areaMeterCount(city: string, district = ''): number {
   const key = city + ':' + district
   let n = meterCountCache.get(key)

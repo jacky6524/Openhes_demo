@@ -5,9 +5,9 @@ import {
   caseFilterLabel,
   getFilterSnapshot,
   CASES,
-  CASE_COUNTY_MAP,
-  COUNTY_NAME_MAP,
+  CASE_OFFICE_MAP,
 } from '@/store/useCaseFilter'
+import { OFFICE_BY_CODE } from '@/data/offices'
 import { useNav } from '@/store/useNav'
 import { ProfileModal } from '@/components/layout/ProfileModal'
 
@@ -17,6 +17,7 @@ import { ProfileModal } from '@/components/layout/ProfileModal'
  * 2026-11-17 同步正式機系統總覽截圖：加回「設定」（demo 無功能）；案別未選時顯示「全部」，
  * 按鈕改為品牌淡粉底、無框，已選文字用品牌紅。
  * 2026-12-01 調整：案別與縣市篩選僅控制「系統總覽」與「DCU總覽」，只在該兩頁顯示下拉。
+ * 2026-12-03 依正式機案別區處下拉更新：只有二、四、五案，右欄由縣市改為台電區處（名稱＋代碼）。
  */
 
 export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
@@ -53,18 +54,18 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
 }
 
 /**
- * 案別與縣市 dropdown — 支援複數勾選，左右雙欄結構：
- * 左欄為案別清單（支援全選／半選／未選），右欄即時顯示該案別所涵蓋的縣市（各案別縣市不同）。
+ * 案別與區處 dropdown — 支援複數勾選，左右雙欄結構：
+ * 左欄為案別清單（支援全選／半選／未選），右欄即時顯示該案別底下的區處（各案別區處不同）。
  * 勾選變動即時同步至 useCaseFilter 與系統總覽，不需另外點按套用。
- * TODO: 案別與縣市清單及篩選邏輯需接 API；目前為前端 demo。
+ * TODO: 案別與區處清單及篩選邏輯需接 API；目前為前端 demo。
  */
 function CaseDropdown() {
   const [open, setOpen] = useState(false)
   const [activeCaseId, setActiveCaseId] = useState<string>(CASES[0].id)
-  const selectedCountiesByCase = useCaseFilter((s) => s.selectedCountiesByCase)
+  const selectedOfficesByCase = useCaseFilter((s) => s.selectedOfficesByCase)
   const toggle = useCaseFilter((s) => s.toggle)
-  const toggleCounty = useCaseFilter((s) => s.toggleCounty)
-  const setCaseCounties = useCaseFilter((s) => s.setCaseCounties)
+  const toggleOffice = useCaseFilter((s) => s.toggleOffice)
+  const setCaseOffices = useCaseFilter((s) => s.setCaseOffices)
   const selectAll = useCaseFilter((s) => s.selectAll)
   const clearAll = useCaseFilter((s) => s.clearAll)
   const ref = useRef<HTMLDivElement>(null)
@@ -81,12 +82,12 @@ function CaseDropdown() {
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const label = caseFilterLabel(selectedCountiesByCase)
-  const snapshot = getFilterSnapshot(selectedCountiesByCase)
+  const label = caseFilterLabel(selectedOfficesByCase)
+  const snapshot = getFilterSnapshot(selectedOfficesByCase)
   const activeCase = CASES.find((c) => c.id === activeCaseId) ?? CASES[0]
-  const activeCaseAllCounties = CASE_COUNTY_MAP[activeCase.id] ?? []
-  const activeCasePicked = selectedCountiesByCase[activeCase.id] ?? new Set<string>()
-  const activeCaseAllOn = activeCaseAllCounties.length > 0 && activeCasePicked.size === activeCaseAllCounties.length
+  const activeCaseAllOffices = CASE_OFFICE_MAP[activeCase.id] ?? []
+  const activeCasePicked = selectedOfficesByCase[activeCase.id] ?? new Set<string>()
+  const activeCaseAllOn = activeCaseAllOffices.length > 0 && activeCasePicked.size === activeCaseAllOffices.length
 
   return (
     <div ref={ref} className="relative shrink-0">
@@ -103,7 +104,7 @@ function CaseDropdown() {
         <div className="absolute left-0 top-full mt-1.5 z-40 w-[496px] rounded-xl bg-surface border border-border shadow-card overflow-hidden">
           {/* 頂部操作列 */}
           <div className="flex items-center justify-between px-3.5 py-2 border-b border-divider bg-inset/40">
-            <span className="text-[12px] font-medium text-ink-sub">案別與縣市篩選（可複選）</span>
+            <span className="text-[12px] font-medium text-ink-sub">案別與區處篩選（可複選）</span>
             <div className="flex items-center gap-2.5">
               {!snapshot.isAllSelected && (
                 <button
@@ -131,14 +132,14 @@ function CaseDropdown() {
             {/* 左欄：案別 */}
             <div className="w-[236px] shrink-0 border-r border-divider flex flex-col">
               <div className="px-3 py-1.5 text-[11px] font-medium text-ink-mut border-b border-divider/60 bg-inset/20">
-                案別（點擊檢視涵蓋縣市）
+                案別（點擊檢視所屬區處）
               </div>
               <div className="py-1 overflow-y-auto max-h-[240px]">
               {CASES.map((c) => {
-                const allCounties = CASE_COUNTY_MAP[c.id] ?? []
-                const pickedCount = selectedCountiesByCase[c.id]?.size ?? 0
-                const isAll = allCounties.length > 0 && pickedCount === allCounties.length
-                const isPartial = pickedCount > 0 && pickedCount < allCounties.length
+                const allOffices = CASE_OFFICE_MAP[c.id] ?? []
+                const pickedCount = selectedOfficesByCase[c.id]?.size ?? 0
+                const isAll = allOffices.length > 0 && pickedCount === allOffices.length
+                const isPartial = pickedCount > 0 && pickedCount < allOffices.length
                 const isFocused = activeCase.id === c.id
 
                 return (
@@ -156,7 +157,7 @@ function CaseDropdown() {
                         toggle(c.id)
                         setActiveCaseId(c.id)
                       }}
-                      title={isAll ? `取消全選${c.name}` : `全選${c.name}所有縣市`}
+                      title={isAll ? `取消全選${c.name}` : `全選${c.name}所有區處`}
                       aria-label={isAll ? `取消全選${c.name}` : `全選${c.name}`}
                       className={`grid place-items-center h-4 w-4 rounded border shrink-0 transition-colors ${
                         isAll || isPartial
@@ -191,7 +192,7 @@ function CaseDropdown() {
                             : 'text-ink-mut'
                       }`}
                     >
-                      {pickedCount}/{allCounties.length}
+                      {pickedCount}/{allOffices.length}
                     </span>
 
                     <ChevronRight
@@ -204,7 +205,7 @@ function CaseDropdown() {
               </div>
             </div>
 
-            {/* 右欄：該案別涵蓋的縣市勾選 */}
+            {/* 右欄：該案別底下的區處勾選 */}
             <div className="flex-1 min-w-0 flex flex-col">
               <div className="flex items-center justify-between px-3 py-1.5 border-b border-divider/60 bg-inset/20">
                 <span className="text-[11.5px] font-medium text-ink">
@@ -212,12 +213,12 @@ function CaseDropdown() {
                   <span className="ml-1 font-mono text-[11px] text-ink-mut">
                     ({activeCase.code}-{activeCase.vendor})
                   </span>
-                  <span className="ml-1.5 text-ink-sub">涵蓋縣市</span>
+                  <span className="ml-1.5 text-ink-sub">區處</span>
                 </span>
                 <button
                   type="button"
                   onClick={() =>
-                    setCaseCounties(activeCase.id, activeCaseAllOn ? [] : activeCaseAllCounties)
+                    setCaseOffices(activeCase.id, activeCaseAllOn ? [] : activeCaseAllOffices)
                   }
                   className="text-[11px] font-medium text-brand hover:underline shrink-0"
                 >
@@ -227,14 +228,14 @@ function CaseDropdown() {
 
               <div className="flex-1 p-2 overflow-y-auto max-h-[220px]">
                 <div className="grid grid-cols-2 gap-1">
-                  {activeCaseAllCounties.map((cid) => {
-                    const checked = activeCasePicked.has(cid)
-                    const countyName = COUNTY_NAME_MAP[cid] ?? cid
+                  {activeCaseAllOffices.map((code) => {
+                    const checked = activeCasePicked.has(code)
+                    const office = OFFICE_BY_CODE[code]
                     return (
                       <button
-                        key={cid}
+                        key={code}
                         type="button"
-                        onClick={() => toggleCounty(activeCase.id, cid)}
+                        onClick={() => toggleOffice(activeCase.id, code)}
                         className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[13px] text-left transition-colors ${
                           checked ? 'bg-brand-soft/60 hover:bg-brand-soft' : 'hover:bg-inset'
                         }`}
@@ -250,8 +251,9 @@ function CaseDropdown() {
                           {checked && <Check size={12} strokeWidth={3} />}
                         </span>
                         <span className={checked ? 'text-ink font-medium' : 'text-ink-sub'}>
-                          {countyName}
+                          {office?.name ?? code}
                         </span>
+                        <span className="font-mono text-[11px] tabular-nums text-ink-mut">({code})</span>
                       </button>
                     )
                   })}
@@ -264,7 +266,7 @@ function CaseDropdown() {
           <div className="flex items-center justify-between px-3.5 py-1.5 text-[11px] text-ink-mut border-t border-divider bg-inset/30">
             <span>
               已選 <b className="text-ink-sub font-semibold">{snapshot.selectedCaseCount}</b> 案・
-              <b className="text-ink-sub font-semibold">{snapshot.activeCounties.size}</b> 縣市
+              <b className="text-ink-sub font-semibold">{snapshot.activeOffices.size}</b> 區處
             </span>
           </div>
         </div>

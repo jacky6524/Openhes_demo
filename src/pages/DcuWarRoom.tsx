@@ -21,7 +21,9 @@ import { useWarroom, type DcuListFilter } from '@/store/useWarroom'
 import {
   misassignedInScope, officeOf, isSameDay,
   metersOfDcu, cityStats, aggStat, dcusInScope, ONLINE_RATE_THRESHOLDS, type Dcu, type Meter,
+  DCUS, fleetVersion,
 } from '@/data/dcuFleet'
+import { useCaseFilter } from '@/store/useCaseFilter'
 import { dcuStat, misassignedOut, MIS_DIR_LABEL, type DcuStat, type MisDir } from '@/data/dcuMetrics'
 import { fmtInt } from '@/lib/format'
 
@@ -31,7 +33,23 @@ import { fmtInt } from '@/lib/format'
  *   右：DCU狀態 KPI + 異常DCU（默認列出）+ 異常電表（點選 DCU 才展開）
  * 清單↔地圖連動（縮放定位）；選取行政區以填色高亮；案別由外層欄位篩選，此處不再重複。
  */
+/**
+ * 2026-12-03：跟著頂欄案別區處篩選。資料層（dcuFleet）在篩選變動時先重建，
+ * 這裡訂閱篩選、以 fleetVersion 當 key 重掛整頁（各地圖／清單的 useMemo 才會重算）；
+ * 選取中的 DCU 被篩掉時一併清除選取。
+ */
 export function DcuWarRoom() {
+  useCaseFilter((s) => s.selectedOfficesByCase)
+  const clearSelection = useWarroom((s) => s.clearSelection)
+  const version = fleetVersion
+  useEffect(() => {
+    const id = useWarroom.getState().selectedDcuId
+    if (id && !DCUS.some((d) => d.id === id)) clearSelection()
+  }, [version, clearSelection])
+  return <DcuWarRoomBody key={version} />
+}
+
+function DcuWarRoomBody() {
   const tab = useWarroom((s) => s.tab)
   const level = useWarroom((s) => s.level)
   const selectedDcuId = useWarroom((s) => s.selectedDcuId)
@@ -444,7 +462,8 @@ function KpiRow({ kpis, cols = 3, active, onPick }: {
 function CityList() {
   const setCity = useWarroom((s) => s.setCity)
   // 依業主意見：固定北到南、外島最後，不提供欄位排序（cityStats 已排好）
-  const rows = useMemo(() => cityStats(), [])
+  // 沒有 DCU 的縣市（被頂欄篩掉或不在任何案別）不列
+  const rows = useMemo(() => cityStats().filter((s) => s.dcuTotal > 0), [])
 
   return (
     <div className="flex-1 min-h-0 rounded-card bg-surface border border-border shadow-card flex flex-col">

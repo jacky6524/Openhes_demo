@@ -43,7 +43,8 @@ export const DCU_GROUPS = ['北一組', '北二組', '中一組', '南一組'] a
  * 區處及營業區＝tpcAreaCode＋areaName＋tpcBuCode，正式機顯示「07-台中 86」（2026-11-11 API 欄位文件）。
  * 三個欄位都缺時顯示「-」。
  */
-export const AREAS = [['01', '北市'], ['02', '北南'], ['03', '北西']] as const
+/** 2026-12-03 依正式機區處代碼更新（data/offices.ts）；假資料地址都在新北／台北，取北部三個區處 */
+export const AREAS = [['01', '北南'], ['16', '北北'], ['02', '基隆']] as const
 export function fmtArea(code?: string, name?: string, bu?: string) {
   if (!code && !name && !bu) return '-'
   return `${[code, name].filter(Boolean).join('-')}${bu ? ` ${bu}` : ''}`

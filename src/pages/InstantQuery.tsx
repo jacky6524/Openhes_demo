@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { Search } from 'lucide-react'
+import { Check, Search, X } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { METER_LIST_ROWS, DCU_LIST_ROWS, type MeterListRow, type DcuListRow } from '@/data/dcuListPage'
 import { Th, SortHead, InfiniteFooter, useInfiniteRows, type SortDir } from '@/components/table/tableBits'
@@ -363,14 +363,14 @@ function ReadRateCard({
         </span>
       </div>
 
-      {/* 上方 3 張同寬卡片：LP 讀表率 ／ ALT 讀表率 ／ 午夜資料 */}
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      {/* 上方：LP 讀表率 ／ ALT 讀表率 兩張同寬卡片＋右側窄的午夜資料狀態 */}
+      <div className="mt-3 flex gap-2">
         {/* LP 讀表率 */}
         <button
           type="button"
           onClick={() => setFocus((prev) => (prev === 'lp' ? null : 'lp'))}
           className={[
-            'rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
+            'flex-1 rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
             focus === 'lp'
               ? 'shadow-card -translate-y-0.5'
               : focus !== null
@@ -396,7 +396,7 @@ function ReadRateCard({
           type="button"
           onClick={() => setFocus((prev) => (prev === 'alt' ? null : 'alt'))}
           className={[
-            'rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
+            'flex-1 rounded-lg px-3 py-2 text-left transition-all duration-150 relative cursor-pointer border',
             focus === 'alt'
               ? 'shadow-card -translate-y-0.5'
               : focus !== null
@@ -417,24 +417,24 @@ function ReadRateCard({
           </div>
         </button>
 
-        {/* 午夜資料（每日 1 筆，卡片樣式比照 LP／ALT） */}
+        {/* 午夜資料：每日只有 1 筆（00:00），結果不是「已收」就是「未收」—— 2026-12-03 業主嫌占位置，
+            由同寬卡片縮成窄的狀態塊，只標已收／未收，不再顯示百分比 */}
         <div
-          className="rounded-lg border px-3 py-2 text-left"
+          className="flex shrink-0 flex-col justify-center rounded-lg border px-3 py-2"
           style={{
-            background: '#EAF6FA',
-            borderColor: 'rgba(26, 159, 196, 0.22)',
+            background: mnTotal.exp === 0 ? statusTok.inactive.bg : mnTotal.got > 0 ? statusTok.normal.bg : statusTok.danger.bg,
+            borderColor: mnTotal.exp === 0 ? statusTok.inactive.bd : mnTotal.got > 0 ? statusTok.normal.bd : statusTok.danger.bd,
           }}
-          title="每日 1 筆，00:00 固定凍結讀值"
+          title="午夜資料（MN）每日 1 筆，00:00 固定凍結讀值"
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[12.5px] font-semibold text-ink">午夜資料</span>
-            <span className="text-[11px] tabular-nums text-ink-sub">00:00</span>
+          <div className="whitespace-nowrap text-[12px] font-semibold text-ink">
+            午夜資料 <span className="font-normal tabular-nums text-ink-sub">00:00</span>
           </div>
-          <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
-            <b className="text-[20px] font-bold" style={{ color: mnTotal.got === 0 ? statusTok.danger.fg : '#1A9FC4' }}>
-              {fmtPct(mnTotal.rate)}
-            </b>
-            <span className="text-[12px] text-ink-sub">{mnTotal.got} / {mnTotal.exp} 筆</span>
+          <div
+            className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[14px] font-bold"
+            style={{ color: mnTotal.exp === 0 ? statusTok.inactive.fg : mnTotal.got > 0 ? statusTok.normal.fg : statusTok.danger.fg }}
+          >
+            {mnTotal.exp === 0 ? '--' : mnTotal.got > 0 ? <><Check size={15} strokeWidth={3} />已收</> : <><X size={15} strokeWidth={3} />未收</>}
           </div>
         </div>
       </div>
@@ -462,7 +462,7 @@ function ReadRateCard({
             </defs>
             <CartesianGrid vertical={false} stroke="#EEF0F3" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} interval={1} />
-            <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} width={32} unit="%" />
+            <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#6A7282' }} width={40} unit="%" />
             <Tooltip cursor={{ stroke: '#C9CDD4', strokeDasharray: '3 3' }} content={<RateTip focus={focus} />} />
 
             {/* LP 讀表率 */}

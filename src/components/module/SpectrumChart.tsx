@@ -163,8 +163,6 @@ export function SpectrumChart({ rows, focus, highlight, onHover, selected, onSel
   for (let t = Math.ceil(lo / step - 1e-9) * step; t <= hi + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100)
   const tickDigits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2
 
-  const usedCount = new Set(blocks.map((b) => b.f)).size
-
   return (
     <div className="shrink-0 rounded-card border border-border bg-surface p-4 shadow-card">
       {/* 標題列 */}
@@ -172,9 +170,6 @@ export function SpectrumChart({ rows, focus, highlight, onHover, selected, onSel
         <div className="flex items-baseline gap-2">
           <span className="h-4 w-[3px] self-center rounded-full bg-danger" />
           <h2 className="text-[15px] font-semibold text-ink">頻譜使用圖</h2>
-          <span className="text-[12px] tabular-nums text-ink-mut">
-            檢視 {lo.toFixed(2)}～{hi.toFixed(2)} MHz（{span.toFixed(2)} MHz）· 共使用 {usedCount} 個頻點
-          </span>
           {selRow && (
             <span className="ml-2 inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-2.5 py-0.5 text-[12px] text-brand">
               已框選 {selRow.lane} · HES {selRow.hes}：{fmtF(selRow.f1)}{selRow.f2 !== null && ` / ${fmtF(selRow.f2)}`} MHz
@@ -284,14 +279,6 @@ export function SpectrumChart({ rows, focus, highlight, onHover, selected, onSel
         <div className="mt-2 flex items-center">
           <span className="shrink-0 text-[12px] text-ink-mut" style={{ width: LANE_W }}>全頻段</span>
           <Navigator blocks={blocks} view={view} onChange={(l, h) => setView(fit(l, h))} />
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 pl-[128px] text-[12px] text-ink-sub">
-          <span>顏色＝廠商 · 文字＝HES 設定</span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-3.5 rounded-sm" style={{ boxShadow: 'inset 0 0 0 2px #F59E0B' }} />
-            頻點待確認
-          </span>
         </div>
 
         {tip && (() => {

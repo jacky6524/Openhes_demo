@@ -11,6 +11,7 @@ import {
 import {
   SEVERITY_COLOR, SEVERITY_STROKE, STATE_COLOR, STATE_LABEL, MAP_BG, CLUSTER_COLOR, CLUSTER_TEXT,
   AREA_HOVER_LINE, AREA_HOVER_LINE_WIDTH, AREA_HOVER_FILL_OPACITY, AREA_LABEL_LAYOUT, AREA_LABEL_PAINT,
+  polyColors,
 } from './warroomConfig'
 import { addSelectedMeterLayer, setSelectedMeter } from './selectedMeterLayer'
 import { registerMap, unregisterMap, pushCamera, pullCamera, pushHistory, popHistory, clearHistory, setCameraScope, scopeKey } from './mapCamera'
@@ -48,11 +49,11 @@ function buildPoly(level: WarLevel, city: string, district = '') {
   if (level === 'taiwan') {
     const stats = new Map(cityStats().map((s) => [s.name, s]))
     // 金門／馬祖畫進主圖會被取景裁掉，比照系統總覽排除、改由 IslandShortcuts 呈現
-    return ({ type: 'FeatureCollection', features: countiesGeoAll().features.filter((f) => !INSET_COUNTY_IDS.includes(f.properties.rid as any)).map((f) => { const name = f.properties.name as string; const sev = stats.get(name)?.severity ?? 'normal'; return { ...f, properties: { ...f.properties, name, sevColor: SEVERITY_COLOR[sev], sevStroke: SEVERITY_STROKE[sev] } } }) })
+    return ({ type: 'FeatureCollection', features: countiesGeoAll().features.filter((f) => !INSET_COUNTY_IDS.includes(f.properties.rid as any)).map((f) => { const name = f.properties.name as string; return { ...f, properties: { ...f.properties, name, ...polyColors(stats.get(name)) } } }) })
   }
   const stats = new Map(districtStats(city).map((s) => [s.name, s]))
   const feats = townsGeo(city).features.filter((f) => !district || f.properties.rname === district)
-  return ({ type: 'FeatureCollection', features: feats.map((f) => { const name = f.properties.rname as string; const sev = stats.get(name)?.severity ?? 'normal'; return { ...f, properties: { ...f.properties, name, sevColor: SEVERITY_COLOR[sev], sevStroke: SEVERITY_STROKE[sev] } } }) })
+  return ({ type: 'FeatureCollection', features: feats.map((f) => { const name = f.properties.rname as string; return { ...f, properties: { ...f.properties, name, ...polyColors(stats.get(name)) } } }) })
 }
 /** 範圍內的斷線 DCU —— 依業主意見，故障地圖只標斷線（停用／頻點色點位移除） */
 function buildDcuPoints(level: WarLevel, city: string, district: string) {

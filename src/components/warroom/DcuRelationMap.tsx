@@ -19,6 +19,7 @@ import {
   GROUP_COLORS, DIM_OPACITY, STATE_COLOR, STATE_LABEL, freqColor, pinColor, MIS_COLOR, STATUS,
   SEVERITY_COLOR, SEVERITY_STROKE, MAP_BG, FREQ_COLORS, OUTSIDE_FILL, OUTSIDE_OPACITY,
   AREA_HOVER_LINE, AREA_HOVER_LINE_WIDTH, AREA_HOVER_FILL_OPACITY, AREA_LABEL_LAYOUT, AREA_LABEL_PAINT, AREA_LABEL_PAINT_PLAIN,
+  polyColors,
 } from './warroomConfig'
 import { registerMarkerIcons, ICON_MIS_METER, ICON_METER_DISABLED, ICON_MIS_AGG, dcuIconName } from './markerIcons'
 import { buildLabelPoints } from './polyLabels'
@@ -396,8 +397,7 @@ export function DcuRelationMap() {
         // 金門／馬祖畫進主圖會被取景裁掉，比照系統總覽與斷線地圖排除、改由 IslandShortcuts 呈現
         features: countiesGeoAll().features.filter((f: any) => !INSET_COUNTY_IDS.includes(f.properties.rid)).map((f: any) => {
           const name = f.properties.name as string
-          const sev = stats.get(name)?.severity ?? 'normal'
-          return { ...f, properties: { ...f.properties, name, sevColor: SEVERITY_COLOR[sev], sevStroke: SEVERITY_STROKE[sev] } }
+          return { ...f, properties: { ...f.properties, name, ...polyColors(stats.get(name)) } }
         }),
       })
     }
@@ -406,10 +406,9 @@ export function DcuRelationMap() {
       type: 'FeatureCollection' as const,
       features: townsGeo(city).features.map((f: any) => {
         const name = f.properties.rname as string
-        const sev = stats.get(name)?.severity ?? 'normal'
         // outside＝L3 時「選取區域以外」的鄰區，畫面上塗灰
         const outside = !!district && name !== district
-        return { ...f, properties: { ...f.properties, name, outside, sevColor: SEVERITY_COLOR[sev], sevStroke: SEVERITY_STROKE[sev] } }
+        return { ...f, properties: { ...f.properties, name, outside, ...polyColors(stats.get(name)) } }
       }),
     })
   }

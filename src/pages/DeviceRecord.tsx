@@ -60,7 +60,7 @@ const DCU_MODE_V = ['被動', '主動']
 
 const mkDcu = (): Row[] => Array.from({ length: 40 }, (_, i) => ({
   _date: '2025-01-01',
-  office: 'TP-台北區處-01',
+  office: '01-北南 62',
   code: ['B5122DC39-1', 'B5122DC39-2'],
   serial: ['AE1092D00630', 'AE1092D00635'],
   channel: ['A', '-'],
@@ -79,7 +79,7 @@ const mkDcu = (): Row[] => Array.from({ length: 40 }, (_, i) => ({
 } as Row))
 const mkMeter = (): Row[] => Array.from({ length: 40 }, (_, i) => ({
   _date: '2025-01-01',
-  office: 'TP-台北區處-01',
+  office: '01-北南 62',
   elecNo: ['C0000000100', 'C0000000110'],
   meterNo: ['C0000000100', 'C0000000110'],
   address: '台北市大安區敦化南路二段77號',

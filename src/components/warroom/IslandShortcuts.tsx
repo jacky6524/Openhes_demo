@@ -5,7 +5,7 @@ import { COUNTY_NODES } from '@/data/mockData'
 import { countyGeoById } from '@/data/geo/geo'
 import { statByCity } from '@/data/dcuFleet'
 import { useWarroom } from '@/store/useWarroom'
-import { SEVERITY_COLOR, SEVERITY_STROKE } from './warroomConfig'
+import { polyColors } from './warroomConfig'
 import { HEALTH_FILL_OPACITY } from '@/tokens'
 
 /**
@@ -54,9 +54,7 @@ function IslandTile({ id, label, city, width = 72, height = 38 }: { id: string; 
     return { fc: collection, projection: proj }
   }, [id, width, height])
   const stat = useMemo(() => statByCity(city), [city])
-  const sev = stat?.severity ?? 'normal'
-  const fill = SEVERITY_COLOR[sev]
-  const stroke = SEVERITY_STROKE[sev]
+  const { sevColor: fill, sevStroke: stroke } = polyColors(stat)
 
   return (
     <button

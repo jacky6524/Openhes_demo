@@ -1,3 +1,6 @@
+import { OFFICES } from '@/data/offices'
+import { CASES } from '@/store/useCaseFilter'
+
 /*
  * 權限管理三頁的 mock 資料（Figma 3892:24129 「權限管理」整段）：
  *   帳號管理     3892:24609
@@ -22,17 +25,9 @@ export interface Role {
   regions: string[]
 }
 
-/** 台電區處（代碼＝電號前兩碼；與 dcuFleet 的縣市→區處對照一致） */
-export const REGIONS: { code: string; name: string }[] = [
-  { code: '01', name: '北市區處' }, { code: '02', name: '北縣區處' }, { code: '03', name: '基隆區處' },
-  { code: '04', name: '宜蘭區處' }, { code: '05', name: '中市區處' }, { code: '06', name: '桃園區處' },
-  { code: '07', name: '新桃區處' }, { code: '08', name: '高市區處' }, { code: '09', name: '苗栗區處' },
-  { code: '10', name: '彰化區處' }, { code: '11', name: '南投區處' }, { code: '12', name: '雲林區處' },
-  { code: '13', name: '嘉義區處' }, { code: '14', name: '台南區處' }, { code: '15', name: '屏東區處' },
-  { code: '16', name: '花蓮區處' }, { code: '17', name: '台東區處' }, { code: '18', name: '澎湖區處' },
-  { code: '19', name: '金門區處' }, { code: '20', name: '馬祖區處' },
-]
-export const ALL_CASE_IDS = ['case1', 'case2', 'case3', 'case4', 'case5']
+/** 台電區處（代碼＝電號前兩碼）＝正式機 14 個區處，來源 data/offices.ts（2026-12-03 更新） */
+export const REGIONS: { code: string; name: string }[] = OFFICES.map((o) => ({ code: o.code, name: o.name }))
+export const ALL_CASE_IDS = CASES.map((c) => c.id)
 export const ALL_REGION_CODES = REGIONS.map((r) => r.code)
 
 const ALL_SCOPE = { caseIds: ALL_CASE_IDS, regions: ALL_REGION_CODES }
@@ -40,8 +35,8 @@ const ALL_SCOPE = { caseIds: ALL_CASE_IDS, regions: ALL_REGION_CODES }
 export const SEED_ROLES: Role[] = [
   { code: 'SYSADMIN', name: '系統管理者', ...ALL_SCOPE },
   { code: 'AMIADMIN', name: 'AMI管理者', ...ALL_SCOPE },
-  { code: 'ENGMGR', name: '工程管理人員', caseIds: ['case2', 'case3'], regions: ALL_REGION_CODES },
-  { code: 'ENGINEER', name: '工程師', caseIds: ['case2'], regions: ['01', '02', '03', '06', '07'] },
+  { code: 'ENGMGR', name: '工程管理人員', caseIds: ['case2', 'case4'], regions: ALL_REGION_CODES },
+  { code: 'ENGINEER', name: '工程師', caseIds: ['case2'], regions: ['01', '07', '08', '15', '19'] },
   { code: 'AUDITOR', name: '稽核人員', ...ALL_SCOPE },
 ]
 

@@ -6,7 +6,7 @@ import {
   METER_LIST_ROWS, METER_CATEGORIES, MODULE_MODELS, METER_GROUPS,
   type MeterListRow,
 } from '@/data/dcuListPage'
-import { Th, StatusPill, ONLINE_LABELS, SortHead, StampLines, ListTh, OneLine, TwoLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
+import { Th, StatusPill, EnabledState, ONLINE_LABELS, SortHead, StampLines, ListTh, OneLine, TwoLine, LIST_TD, type ColAlign, type SortDir } from '@/components/table/tableBits'
 import { STICKY_TH, useInfiniteRows } from '@/components/shared/Tabs'
 import { MeterDetailModal } from '@/components/dcu/MeterDetailModal'
 import { MeterSettingsModal } from '@/components/dcu/MeterSettingsModal'
@@ -35,12 +35,13 @@ import { status as statusTok } from '@/tokens'
  * 2026-11-11 依正式機 API 欄位文件（1111調整內容/OpenHES_DCU與電表清單_API欄位_UIUX.md）同步欄位：
  *   · 欄位與順序：區處及營業區、連線狀態、電號、表號、模組型號、DCU編號、DCU序號、FAN MAC、模組序號、地址、IP、
  *     最後LP時間、最後MN時間、操作（取代 10-16 的順序）。正式機清單**沒有「狀態」欄**，拿掉；「狀態」篩選仍保留
+ *   · 2026-12-03 業主：電表清單缺啟用／停用 → 加回「狀態」欄（區處及營業區之後，與 DCU清單同位置、同樣式、可排序）
  *   · 模組型號與模組序號拆成兩欄；新增 DCU編號、FAN MAC
  *   · 可排序欄：區處及營業區、電號、表號、模組型號、FAN MAC（地址排序依業主意見拿掉）
  *   · 連線狀態文字「在線／離線」；區處及營業區格式「02-北南 62」；缺值顯示「-」，時間缺值「--」
  *   · 詳細資料圖示有事件數 badge（> 0 才顯示）
  */
-type SortKey = 'office' | 'elecNo' | 'meterNo' | 'moduleModel' | 'fanMac'
+type SortKey = 'office' | 'enabled' | 'elecNo' | 'meterNo' | 'moduleModel' | 'fanMac'
 
 const DCU_FIELDS = [
   { key: 'dcuSerial', label: 'DCU序號' },
@@ -210,12 +211,13 @@ export function MeterList() {
         {/* 表格 —— 自己是捲動容器、表頭 sticky；欄寬隨視窗伸縮，不出現左右捲軸 */}
         <div className="min-h-0 flex-1 overflow-auto px-4" onScroll={onScroll}>
           <table className="w-full table-auto text-[13px] border-collapse">
-            {/* 欄位與順序比照正式機（2026-11-11 API 欄位文件 §4.4）；正式機清單沒有獨立「狀態」欄 */}
+            {/* 欄位與順序比照正式機（2026-11-11 API 欄位文件 §4.4）；「狀態」欄 2026-12-03 依業主意見加回，比照 DCU清單 */}
             {/* 2026-11-19 業主：內容與標題都盡量不換行 —— 不給固定欄寬，表格用 auto 版面讓每欄依內容取寬；
                 寬度夠時全部一行，不夠時只有標題在指定位置（\n）換行、地址縮成兩行，再不夠才左右捲動 */}
             <thead>
               <tr className="text-ink-sub">
                 {head('office', '區處及\n營業區')}
+                {head('enabled', '狀態', 'center')}
                 <ListTh label={'連線\n狀態'} align="center" />
                 {head('elecNo', '電號')}
                 {head('meterNo', '表號')}
@@ -235,6 +237,7 @@ export function MeterList() {
               {rows.map((m) => (
                 <tr key={m.meterNo} className="border-b border-divider align-middle hover:bg-inset/40">
                   <td className={`${LIST_TD} text-ink-sub`}><OneLine value={m.office} /></td>
+                  <td className={`${LIST_TD} text-center`}><EnabledState enabled={m.enabled} /></td>
                   <td className={`${LIST_TD} text-center`}><StatusPill status={m.online ? 'online' : 'offline'} labels={ONLINE_LABELS} /></td>
                   <td className={`${LIST_TD} text-[13.5px] font-semibold tabular-nums text-ink`}><OneLine value={m.elecNo} /></td>
                   <td className={`${LIST_TD} text-[13.5px] font-semibold tabular-nums text-ink`}><OneLine value={m.meterNo} /></td>
@@ -265,7 +268,7 @@ export function MeterList() {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={14} className="px-3 py-10 text-center text-ink-mut">
+                  <td colSpan={15} className="px-3 py-10 text-center text-ink-mut">
                     {applied ? '查無符合條件的電表' : <NotSearched />}
                   </td>
                 </tr>
