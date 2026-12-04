@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bot,
@@ -203,6 +203,23 @@ function summarize(f: Form): string {
   }
   parts.push(f.format === 'csv' ? `CSV ${f.encoding}` : 'Excel')
   return parts.join(' · ')
+}
+
+/** 展開列：產生報表當時的篩選條件（報表類型、備註只列在這裡，第一行不再有這兩欄） */
+function conditionsOf(f: Form): Array<[string, string]> {
+  const list: Array<[string, string]> = [
+    ['報表類型', f.type],
+    ['案別', f.cases.length ? f.cases.map((id) => { const c = CASES.find((x) => x.id === id); return c ? caseFullName(c) : id }).join('、') : '全部案別'],
+    ['區處', f.office || '全部'],
+    ['群組', f.group ? f.group.split(':')[1] ?? f.group : '不限'],
+    ['通訊方式', f.commMode || '不限'],
+    ['電表類別', f.meterClass || '不限'],
+    ['計費日', f.billingDay ? `${f.billingDay} 日` : '不限'],
+  ]
+  if (f.mode === 'schedule') list.push(['資料相對區間', RANGE_PRESET_LABELS[f.scheduleRange]])
+  list.push(['檔案格式', f.format === 'csv' ? `CSV（${f.encoding}）` : 'Excel（.xlsx）'])
+  list.push(['備註', f.note || '--'])
+  return list
 }
 
 /* ───────────────────────── 任務 ───────────────────────── */
@@ -846,8 +863,6 @@ export function StatsReport() {
             <colgroup>
               <col style={{ width: '36px' }} />
               <col style={{ width: '204px' }} />
-              <col style={{ width: '144px' }} />
-              <col style={{ width: '156px' }} />
               <col style={{ width: '92px' }} />
               <col style={{ width: '102px' }} />
               <col style={{ width: '116px' }} />
@@ -860,8 +875,6 @@ export function StatsReport() {
               <tr className="text-ink-sub">
                 <Th className={STICKY_TH} />
                 <Th className={STICKY_TH}>ID</Th>
-                <Th className={STICKY_TH}>報表類型</Th>
-                <Th className={STICKY_TH}>備註</Th>
                 <Th className={STICKY_TH}>來源</Th>
                 <Th className={STICKY_TH}>建立時間</Th>
                 <Th className={STICKY_TH}>狀態</Th>
@@ -882,7 +895,7 @@ export function StatsReport() {
                 />
               ))}
               {rows.length === 0 && (
-                <tr><td colSpan={10} className="px-3 py-10 text-center text-ink-mut">沒有符合條件的報表</td></tr>
+                <tr><td colSpan={8} className="px-3 py-10 text-center text-ink-mut">沒有符合條件的報表</td></tr>
               )}
             </tbody>
           </table>
@@ -1028,73 +1041,37 @@ function JobRow({
   const align = expanded ? 'align-top' : 'align-middle'
   const td = `px-3 py-3 whitespace-nowrap ${align}`
 
-  const rowRef = useRef<HTMLTableRowElement>(null)
-  const idRef = useRef<HTMLSpanElement>(null)
-  const typeRef = useRef<HTMLSpanElement>(null)
-  const noteRef = useRef<HTMLSpanElement>(null)
-  const errorRef = useRef<HTMLSpanElement>(null)
-  const [hasOverflow, setHasOverflow] = useState(false)
-
-  // 僅在收合狀態量測各文字欄位（ID／報表類型／備註／失敗原因）是否超出容器寬度
-  useLayoutEffect(() => {
-    if (expanded) return
-    const check = () => {
-      const refs = [idRef.current, typeRef.current, noteRef.current, errorRef.current]
-      const over = refs.some((el) => !!el && el.scrollWidth > el.clientWidth + 1)
-      setHasOverflow(over)
-    }
-    check()
-    if (!rowRef.current || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(check)
-    ro.observe(rowRef.current)
-    return () => ro.disconnect()
-  }, [expanded, j.id, j.form.type, j.form.note, j.error, j.state])
-
-  const canExpand = expanded || hasOverflow
-
+  // 每筆任務實為兩行：第一行預設顯示；第二行（產生報表時的篩選條件）預設收起，展開才顯示
   const handleRowClick = () => {
-    if (!canExpand) return
     if (window.getSelection()?.toString()) return
     onToggle()
   }
 
   return (
+    <>
     <tr
-      ref={rowRef}
       onClick={handleRowClick}
-      className={`border-b border-divider transition-colors ${
-        canExpand ? 'cursor-pointer' : ''
-      } ${expanded ? 'bg-inset/45' : 'hover:bg-inset/40'}`}
+      className={`cursor-pointer transition-colors ${
+        expanded ? 'bg-inset/45' : 'border-b border-divider hover:bg-inset/40'
+      }`}
     >
       <td className={`pl-2.5 pr-1 py-3 ${align}`}>
-        {canExpand && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onToggle()
-            }}
-            title={expanded ? '收合內容' : '展開完整內容'}
-            aria-label={expanded ? '收合內容' : '展開完整內容'}
-            className="grid size-6 place-items-center rounded text-ink-mut hover:bg-inset hover:text-ink"
-          >
-            <ChevronRight size={15} className={`transition-transform ${expanded ? 'rotate-90 text-brand' : ''}`} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggle()
+          }}
+          title={expanded ? '收合篩選條件' : '展開篩選條件'}
+          aria-label={expanded ? '收合篩選條件' : '展開篩選條件'}
+          className="grid size-6 place-items-center rounded text-ink-mut hover:bg-inset hover:text-ink"
+        >
+          <ChevronRight size={15} className={`transition-transform ${expanded ? 'rotate-90 text-brand' : ''}`} />
+        </button>
       </td>
       <td className={`px-3 py-3 font-mono text-ink ${align} ${expanded ? 'whitespace-normal break-all' : 'truncate'}`}>
-        <span ref={idRef} className={expanded ? 'block leading-relaxed' : 'block truncate'} title={!expanded ? j.id : undefined}>
+        <span className={expanded ? 'block leading-relaxed' : 'block truncate'} title={!expanded ? j.id : undefined}>
           {j.id}
-        </span>
-      </td>
-      <td className={`px-3 py-3 text-ink ${align} ${expanded ? 'whitespace-normal break-words' : 'truncate'}`}>
-        <span ref={typeRef} className={expanded ? 'block leading-relaxed' : 'block truncate'} title={!expanded ? j.form.type : undefined}>
-          {j.form.type}
-        </span>
-      </td>
-      <td className={`px-3 py-3 text-ink ${align} ${expanded ? 'whitespace-normal break-words' : 'truncate'}`}>
-        <span ref={noteRef} className={expanded ? 'block leading-relaxed' : 'block truncate'} title={!expanded && j.form.note ? j.form.note : undefined}>
-          {j.form.note || '--'}
         </span>
       </td>
       <td className={`${td} text-ink`}>
@@ -1115,7 +1092,6 @@ function JobRow({
       <td className={`px-3 py-3 ${align} ${expanded ? 'whitespace-normal break-words' : 'truncate'}`}>
         {j.state === 'error' && j.error ? (
           <span
-            ref={errorRef}
             className={`font-medium leading-relaxed text-danger select-text ${expanded ? 'block' : 'block truncate'}`}
             title={!expanded ? j.error : undefined}
           >
@@ -1137,6 +1113,23 @@ function JobRow({
         </div>
       </td>
     </tr>
+    {expanded && (
+      <tr className="border-b border-divider bg-inset/45">
+        <td />
+        <td colSpan={7} className="px-3 pb-3 pt-0">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-border/70 bg-surface px-3.5 py-2.5 text-[12.5px]">
+            <span className="font-semibold text-ink-sub">篩選條件</span>
+            {conditionsOf(j.form).map(([k, v]) => (
+              <span key={k} className="whitespace-nowrap">
+                <span className="text-ink-mut">{k}：</span>
+                <span className="text-ink">{v}</span>
+              </span>
+            ))}
+          </div>
+        </td>
+      </tr>
+    )}
+    </>
   )
 }
 
