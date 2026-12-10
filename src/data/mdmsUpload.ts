@@ -75,13 +75,13 @@ export type DashKey = 'LP' | 'MN' | 'ALT'
 export const DASH_KEYS: DashKey[] = ['LP', 'MN', 'ALT']
 
 /**
- * 三種資料的識別色 —— 2026-11-19 業主：**與告警無關**，純粹區分類型（不再因達成率低轉紅）。
- * 參考圖：LP 藍紫、MN 青、ALT 粉；刻意避開告警紅／黃／綠。tint＝卡片底色。
+ * 三種資料的識別色 —— 與系統總覽／即時查詢「讀表 × 連線概況」完全一致：
+ *   LP 靛紫 #5E5CE6、MN 亮青 #64D2FF、ALT 鮭紅 #FF858D（與告警無關，純粹區分類型）。
  */
 export const DASH_COLOR: Record<DashKey, { line: string; tint: string; bar: string }> = {
-  LP: { line: '#5B5BD6', tint: '#F2F2FD', bar: '#C9C9F2' },
-  MN: { line: '#1A9FC4', tint: '#EAF6FA', bar: '#B5DFEC' },
-  ALT: { line: '#D9588F', tint: '#FCEFF5', bar: '#F1C3D7' },
+  LP: { line: '#5E5CE6', tint: '#F2F2FD', bar: '#C9C9F2' },
+  MN: { line: '#64D2FF', tint: '#EEF9FF', bar: '#BAE6FD' },
+  ALT: { line: '#FF858D', tint: '#FFF1F2', bar: '#FFC8CC' },
 }
 /** 各類型在 dashboard 上的點距與說明（MN 為「當天午夜資料的累積上拋率」，每小時一點） */
 export const DASH_CADENCE: Record<DashKey, { stepMin: number; text: string }> = {

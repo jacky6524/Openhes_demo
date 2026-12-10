@@ -64,13 +64,14 @@ const NAV: NavItem[] = [
     ],
   },
   {
-    label: '裝置模組',
+    label: '通訊組態',
     icon: <ClipboardList size={18} />,
     // 設計稿「裝置模組-1／-2／-3」；2026-11-04 業主意見：FAN／DCU 併成一頁用頁籤切換。
     // 這頁叫「模組型號」，不叫「裝置列表」—— 裝置管理底下已有「裝置列表」（裝置狀態＋地圖），避免撞名。
     children: [
       { label: '模組型號', view: 'deviceModule' },
       { label: '頻道規劃', view: 'channelPlan' },
+      { label: '案別管理', view: 'caseManage' },
     ],
   },
   {

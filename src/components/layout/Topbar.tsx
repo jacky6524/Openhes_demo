@@ -4,10 +4,7 @@ import {
   useCaseFilter,
   caseFilterLabel,
   getFilterSnapshot,
-  CASES,
-  CASE_OFFICE_MAP,
 } from '@/store/useCaseFilter'
-import { OFFICE_BY_CODE } from '@/data/offices'
 import { useNav } from '@/store/useNav'
 import { ProfileModal } from '@/components/layout/ProfileModal'
 
@@ -61,7 +58,10 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
  */
 function CaseDropdown() {
   const [open, setOpen] = useState(false)
-  const [activeCaseId, setActiveCaseId] = useState<string>(CASES[0].id)
+  const cases = useCaseFilter((s) => s.cases)
+  const caseOfficeMap = useCaseFilter((s) => s.caseOfficeMap)
+  const offices = useCaseFilter((s) => s.offices)
+  const [activeCaseId, setActiveCaseId] = useState<string>(() => cases[0]?.id ?? '')
   const selectedOfficesByCase = useCaseFilter((s) => s.selectedOfficesByCase)
   const toggle = useCaseFilter((s) => s.toggle)
   const toggleOffice = useCaseFilter((s) => s.toggleOffice)
@@ -82,11 +82,12 @@ function CaseDropdown() {
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const label = caseFilterLabel(selectedOfficesByCase)
-  const snapshot = getFilterSnapshot(selectedOfficesByCase)
-  const activeCase = CASES.find((c) => c.id === activeCaseId) ?? CASES[0]
-  const activeCaseAllOffices = CASE_OFFICE_MAP[activeCase.id] ?? []
-  const activeCasePicked = selectedOfficesByCase[activeCase.id] ?? new Set<string>()
+  const officeByCode = Object.fromEntries(offices.map((o) => [o.code, o]))
+  const label = caseFilterLabel(selectedOfficesByCase, cases, caseOfficeMap, offices)
+  const snapshot = getFilterSnapshot(selectedOfficesByCase, cases, caseOfficeMap, offices)
+  const activeCase = cases.find((c) => c.id === activeCaseId) ?? cases[0]
+  const activeCaseAllOffices = activeCase ? (caseOfficeMap[activeCase.id] ?? []) : []
+  const activeCasePicked = activeCase ? (selectedOfficesByCase[activeCase.id] ?? new Set<string>()) : new Set<string>()
   const activeCaseAllOn = activeCaseAllOffices.length > 0 && activeCasePicked.size === activeCaseAllOffices.length
 
   return (
@@ -135,12 +136,12 @@ function CaseDropdown() {
                 案別（點擊檢視所屬區處）
               </div>
               <div className="py-1 overflow-y-auto max-h-[240px]">
-              {CASES.map((c) => {
-                const allOffices = CASE_OFFICE_MAP[c.id] ?? []
+              {cases.map((c) => {
+                const allOffices = caseOfficeMap[c.id] ?? []
                 const pickedCount = selectedOfficesByCase[c.id]?.size ?? 0
                 const isAll = allOffices.length > 0 && pickedCount === allOffices.length
                 const isPartial = pickedCount > 0 && pickedCount < allOffices.length
-                const isFocused = activeCase.id === c.id
+                const isFocused = activeCase?.id === c.id
 
                 return (
                   <div
@@ -206,6 +207,7 @@ function CaseDropdown() {
             </div>
 
             {/* 右欄：該案別底下的區處勾選 */}
+            {activeCase && (
             <div className="flex-1 min-w-0 flex flex-col">
               <div className="flex items-center justify-between px-3 py-1.5 border-b border-divider/60 bg-inset/20">
                 <span className="text-[11.5px] font-medium text-ink">
@@ -227,10 +229,15 @@ function CaseDropdown() {
               </div>
 
               <div className="flex-1 p-2 overflow-y-auto max-h-[220px]">
+                {activeCaseAllOffices.length === 0 ? (
+                  <div className="grid h-full min-h-[160px] place-items-center text-[12.5px] text-ink-mut">
+                    此案別尚未設定涵蓋區處
+                  </div>
+                ) : (
                 <div className="grid grid-cols-2 gap-1">
                   {activeCaseAllOffices.map((code) => {
                     const checked = activeCasePicked.has(code)
-                    const office = OFFICE_BY_CODE[code]
+                    const office = officeByCode[code]
                     return (
                       <button
                         key={code}
@@ -258,8 +265,10 @@ function CaseDropdown() {
                     )
                   })}
                 </div>
+                )}
               </div>
             </div>
+            )}
           </div>
 
           {/* 底部即時統計 */}

@@ -178,7 +178,7 @@ export function RolePermission() {
             <button
               onClick={save}
               disabled={!dirty}
-              className="rounded-lg bg-[#1F2939] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40 disabled:hover:opacity-40"
+              className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40 disabled:hover:opacity-40"
             >
               儲存變更
             </button>
@@ -222,7 +222,7 @@ export function RolePermission() {
                   onClick={applyTemplate}
                   disabled={!templateId || !role}
                   title={templateId ? '套用後仍需按「儲存變更」才會生效' : '請先選擇範本'}
-                  className="rounded-lg bg-ink px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
+                  className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
                 >
                   套用範本
                 </button>

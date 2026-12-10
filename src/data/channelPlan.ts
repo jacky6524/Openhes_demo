@@ -103,17 +103,65 @@ const GROUPS: Group[] = [
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 
+/** 各廠商（Lane）的預設案別與 Channel → 頻點（MHz）換算參數 */
+export const LANE_META: Record<Lane, { cases: string[]; base: number; step: number }> = Object.fromEntries(
+  GROUPS.map((g) => [g.lane, { cases: g.cases, base: g.base, step: g.step }]),
+) as Record<Lane, { cases: string[]; base: number; step: number }>
+
+/** 頻道規劃可選案別清單 */
+export const CHANNEL_CASES = ['FET-1', 'FET-2', 'FET-3', 'FET-4', 'FET-5'] as const
+
+/** 依所屬 Lane 公式由 Channel 換算預期頻點（MHz） */
+export function expectedFreq(lane: Lane, ch: number): number {
+  const m = LANE_META[lane]
+  return r2(m.base + m.step * ch)
+}
+
+/** 組合一筆 ChannelRow 並自動檢查頻點是否與換算公式相符 */
+export function buildChannelRow(input: {
+  lane: Lane
+  cases: string[]
+  hes: string
+  ch1: number
+  f1: number
+  ch2: number | null
+  f2: number | null
+}): ChannelRow {
+  const f1 = r2(input.f1)
+  const f2 = input.ch2 === null || input.f2 === null ? null : r2(input.f2)
+  const ch2 = input.ch2 === null || f2 === null ? null : input.ch2
+  const row: ChannelRow = {
+    lane: input.lane,
+    vendor: LANE_VENDOR[input.lane],
+    cases: input.cases.length ? input.cases : [...LANE_META[input.lane].cases],
+    hes: input.hes.trim(),
+    ch1: input.ch1,
+    f1,
+    ch2,
+    f2,
+  }
+  const exp1 = expectedFreq(row.lane, row.ch1)
+  if (exp1 !== row.f1) row.suspect = { field: 'f1', expected: exp1 }
+  else if (row.ch2 !== null && row.f2 !== null) {
+    const exp2 = expectedFreq(row.lane, row.ch2)
+    if (exp2 !== row.f2) row.suspect = { field: 'f2', expected: exp2 }
+  }
+  return row
+}
+
 /** 依廠商順序排（表格預設順序＝頻譜圖由上而下的順序） */
-export const CHANNEL_ROWS: ChannelRow[] = GROUPS.flatMap(({ lane, cases, base, step, seeds }) =>
-  seeds.map(([hes, ch1, f1in, ch2, f2in]) => {
-    const exp = (ch: number) => r2(base + step * ch)
-    const f1 = f1in ?? exp(ch1)
-    const f2 = ch2 === null ? null : (f2in ?? exp(ch2))
-    const row: ChannelRow = { lane, vendor: LANE_VENDOR[lane], cases, hes, ch1, f1, ch2, f2 }
-    if (exp(ch1) !== f1) row.suspect = { field: 'f1', expected: exp(ch1) }
-    else if (ch2 !== null && f2 !== null && exp(ch2) !== f2) row.suspect = { field: 'f2', expected: exp(ch2) }
-    return row
-  }),
+export const CHANNEL_ROWS: ChannelRow[] = GROUPS.flatMap(({ lane, cases, seeds }) =>
+  seeds.map(([hes, ch1, f1in, ch2, f2in]) =>
+    buildChannelRow({
+      lane,
+      cases,
+      hes,
+      ch1,
+      f1: f1in ?? expectedFreq(lane, ch1),
+      ch2,
+      f2: ch2 === null ? null : (f2in ?? expectedFreq(lane, ch2)),
+    }),
+  ),
 )
 
 /** 頻譜圖整體範圍（縮到最小時看到的範圍） */

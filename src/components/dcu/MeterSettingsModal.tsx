@@ -65,7 +65,7 @@ export function MeterSettingsModal({ meter, onClose, inactiveNotice = DEFAULT_IN
               onClick={onClose}
               disabled={!!inactiveNotice}
               title={inactiveNotice ? '暫不啟用，無法儲存' : undefined}
-              className="rounded-lg bg-[#1F2939] px-4 py-1.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40"
+              className="rounded-lg bg-[#E7000B] px-4 py-1.5 text-[13px] font-medium text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40"
             >
               送出
             </button>

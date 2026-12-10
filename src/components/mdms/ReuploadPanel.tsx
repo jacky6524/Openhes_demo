@@ -149,12 +149,12 @@ export function ReuploadPanel({
       <div className="flex flex-col gap-2 pt-2">
         <div className="flex gap-2">
           <button onClick={clear} className="h-9 rounded-lg border border-border bg-surface px-3 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
-            清除條件
+            重設
           </button>
           <button
             onClick={run}
             disabled={types.length === 0 || (!!found && !found.pending)}
-            className={`inline-flex h-9 flex-1 items-center justify-center rounded-lg text-[13px] font-semibold text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed ${confirming ? 'bg-danger hover:opacity-90' : 'bg-ink hover:opacity-90'}`}
+            className={`inline-flex h-9 flex-1 items-center justify-center rounded-lg text-[13px] font-semibold transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed ${confirming ? 'bg-[#E7000B] text-white hover:opacity-90' : 'bg-brand-soft text-brand hover:bg-brand-soft-hover'}`}
           >
             {confirming ? `確認上拋 ${fmtN(found!.pending)} 筆` : '執行上拋'}
           </button>

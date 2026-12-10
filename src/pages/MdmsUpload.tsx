@@ -134,7 +134,10 @@ function RateCard({ k, b, active, onClick }: { k: DashKey; b?: DashPoint; active
       style={{ background: c.tint, boxShadow: active ? `inset 0 0 0 2px ${c.line}` : undefined }}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[14px] font-semibold text-ink">{labelOf(k)}</span>
+        <span className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+          <span className="size-2 shrink-0 rounded-full" style={{ background: c.line }} />
+          {labelOf(k)}
+        </span>
         {b && (
           <span className="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-ink-mut">
             {fmtStamp(b.ts).slice(5)}

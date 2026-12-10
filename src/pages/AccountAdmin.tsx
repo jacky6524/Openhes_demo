@@ -62,32 +62,31 @@ export function AccountAdmin() {
         <span className="flex-1" />
         <button
           onClick={() => setAdding(true)}
-          className="rounded-lg bg-ink px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90"
+          className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90"
         >
           新增帳號
         </button>
       </div>
 
-      <div className="mx-6 mb-6 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface shadow-card">
-
+      <div className="mx-6 mb-6 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface shadow-card">
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full min-w-[1040px] border-collapse text-[13.5px]">
-            <thead className="sticky top-0 z-10 bg-surface text-ink-sub">
+          <table className="w-full min-w-[1040px] border-collapse text-[13px] [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4">
+            <thead className="sticky top-0 z-20 bg-inset text-ink-sub">
               <tr className="border-b border-border">
-                <Th>
+                <Th className="bg-inset">
                   <SearchHead label="帳號" value={q.account} open={menu === 'account'}
                     onToggle={() => setMenu(menu === 'account' ? null : 'account')}
                     onChange={(v) => setQ((o) => ({ ...o, account: v }))} />
                 </Th>
-                <Th>
+                <Th className="bg-inset">
                   <SearchHead label="用戶名稱" value={q.userName} open={menu === 'userName'}
                     onToggle={() => setMenu(menu === 'userName' ? null : 'userName')}
                     onChange={(v) => setQ((o) => ({ ...o, userName: v }))} />
                 </Th>
-                <Th>
+                <Th className="bg-inset">
                   <SortHead label="電子郵件" active={sortKey === 'email'} dir={sortDir} onClick={() => toggleSort('email')} />
                 </Th>
-                <Th>
+                <Th className="bg-inset">
                   <FilterHead label="角色" open={menu === 'role'} onToggle={() => setMenu(menu === 'role' ? null : 'role')}>
                     <MenuItem active={roleFilter === ALL} onClick={() => { setRoleFilter(ALL); setMenu(null) }}>全部</MenuItem>
                     {roles.map((r) => (
@@ -97,7 +96,7 @@ export function AccountAdmin() {
                     ))}
                   </FilterHead>
                 </Th>
-                <Th>
+                <Th className="bg-inset">
                   <FilterHead label="狀態" open={menu === 'state'} onToggle={() => setMenu(menu === 'state' ? null : 'state')}>
                     {[{ v: ALL, l: '全部' }, { v: 'active', l: '使用中' }, { v: 'disabled', l: '停用' }].map((o) => (
                       <MenuItem key={o.v} active={stateFilter === o.v} onClick={() => { setStateFilter(o.v); setMenu(null) }}>
@@ -106,18 +105,18 @@ export function AccountAdmin() {
                     ))}
                   </FilterHead>
                 </Th>
-                <Th className="w-[92px]" />
+                <Th className="w-[92px] bg-inset" />
               </tr>
             </thead>
             <tbody>
               {page.map((a) => (
-                <tr key={a.id} className="border-b border-divider hover:bg-inset/40">
-                  <td className="px-3 py-2.5 font-mono text-ink">{a.account}</td>
-                  <td className="px-3 py-2.5 text-ink">{a.userName}</td>
-                  <td className="px-3 py-2.5 text-ink-sub">{a.email}</td>
-                  <td className="px-3 py-2.5 text-ink-sub">{a.role}</td>
-                  <td className="px-3 py-2.5"><AccountPill active={a.state === 'active'} /></td>
-                  <td className="px-3 py-2.5">
+                <tr key={a.id} className="border-b border-divider align-middle hover:bg-inset/40">
+                  <td className="px-3 py-3 font-mono text-ink">{a.account}</td>
+                  <td className="px-3 py-3 text-ink">{a.userName}</td>
+                  <td className="px-3 py-3 text-ink-sub">{a.email}</td>
+                  <td className="px-3 py-3 text-ink-sub">{a.role}</td>
+                  <td className="px-3 py-3"><AccountPill active={a.state === 'active'} /></td>
+                  <td className="px-3 py-3">
                     <div className="flex items-center justify-end gap-2">
                       <button onClick={() => setEditing(a)} title="編輯帳號" className="text-ink-mut hover:text-brand"><Pencil size={15} /></button>
                       <button onClick={() => setRemoving(a)} title="刪除帳號" className="text-ink-mut hover:text-brand"><Trash2 size={15} /></button>

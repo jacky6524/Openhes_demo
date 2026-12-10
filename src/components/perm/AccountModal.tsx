@@ -157,7 +157,7 @@ export function EditAccountModal({ account, onClose }: { account: Account; onClo
               <button
                 onClick={() => { setState('disabled'); setExpand(null); setDone('已標記為失效，按右上「送出」生效') }}
                 disabled={!reason.trim()}
-                className="rounded-lg bg-ink px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-40"
+                className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-40"
               >
                 確認失效
               </button>
@@ -200,7 +200,7 @@ export function EditAccountModal({ account, onClose }: { account: Account; onClo
               <button
                 onClick={() => { setExpand(null); setPw({ a: '', b: '' }); setDone('已送出密碼重設') }}
                 disabled={!pw.a || pw.a !== pw.b}
-                className="rounded-lg bg-ink px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-40"
+                className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-40"
               >
                 確認重設
               </button>

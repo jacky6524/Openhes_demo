@@ -214,9 +214,9 @@ export function DcuList() {
           <SearchButtons onSearch={search} onReset={reset} />
         </div>
 
-        {/* 表格 —— 自己是捲動容器、表頭 sticky；欄寬隨視窗伸縮，不出現左右捲軸 */}
-        <div className="min-h-0 flex-1 overflow-auto px-4" onScroll={onScroll}>
-          <table className="w-full table-auto text-[13px] border-collapse">
+        {/* 表格 —— 自己是捲動容器、表頭 sticky；滿寬無外層左右留白，首末儲存格保有內距 */}
+        <div className="min-h-0 flex-1 overflow-auto" onScroll={onScroll}>
+          <table className="w-full table-auto text-[13px] border-collapse [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4">
             {/* 欄位與順序比照正式機（2026-11-11 API 欄位文件 §3.4） */}
             {/* 2026-11-19 業主：內容與標題都盡量不換行 —— 不給固定欄寬，表格用 auto 版面讓每欄依內容取寬；
                 寬度夠時全部一行，不夠時只有標題在指定位置（\n）換行、地址縮成兩行，再不夠才左右捲動 */}

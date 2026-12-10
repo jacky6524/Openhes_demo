@@ -48,7 +48,7 @@ export function ModalShell({
             </button>
           )}
           {onSubmit && (
-            <button onClick={onSubmit} className="rounded-lg bg-brand px-4 py-1.5 text-[13px] font-medium text-white hover:bg-brand-deep">
+            <button onClick={onSubmit} className="rounded-lg bg-[#E7000B] px-4 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 transition-opacity">
               {submitLabel}
             </button>
           )}
@@ -132,7 +132,7 @@ export function ConfirmDialog({
           <button onClick={onCancel} className="rounded-lg border border-border px-4 py-1.5 text-[13px] text-ink-sub hover:bg-inset">
             取消
           </button>
-          <button onClick={onConfirm} className="rounded-lg bg-brand px-4 py-1.5 text-[13px] font-medium text-white hover:bg-brand-deep">
+          <button onClick={onConfirm} className="rounded-lg bg-[#E7000B] px-4 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 transition-opacity">
             {confirmLabel}
           </button>
         </div>

@@ -49,5 +49,5 @@ export function SimpleModal({
   )
 }
 
-export const BTN_GHOST = 'rounded-lg border border-border px-3 py-1.5 text-[13px] text-ink-sub hover:bg-inset'
-export const BTN_PRIMARY = 'rounded-lg bg-brand px-3 py-1.5 text-[13px] font-medium text-white hover:bg-brand-deep disabled:opacity-40'
+export const BTN_GHOST = 'rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-sub hover:bg-inset'
+export const BTN_PRIMARY = 'rounded-lg bg-[#E7000B] px-3.5 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-40 transition-opacity'

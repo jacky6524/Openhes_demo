@@ -6,6 +6,7 @@ import {
   CASES,
   CASE_OFFICE_MAP,
   getFilterSnapshot,
+  useCaseFilter,
   type SelectedOfficesByCase,
 } from '@/store/useCaseFilter'
 import { OFFICE_BY_CODE } from '@/data/offices'
@@ -192,13 +193,21 @@ function buildCounty(c: (typeof COUNTIES)[number], isDeployed: boolean, weight =
 
 /* ---------- public tree + helpers ---------- */
 
-/** 每個縣市被幾個「案別×區處」涵蓋，用於部分勾選時的比例縮放（區處→縣市見 data/offices.ts） */
-const countySlots = (code: string) => OFFICE_BY_CODE[code]?.counties ?? []
-const TOTAL_SLOTS_BY_COUNTY: Record<string, number> = {}
-for (const c of CASES) {
-  for (const code of CASE_OFFICE_MAP[c.id] ?? []) {
-    for (const cid of countySlots(code)) TOTAL_SLOTS_BY_COUNTY[cid] = (TOTAL_SLOTS_BY_COUNTY[cid] ?? 0) + 1
+/** 每個縣市被幾個「案別×區處」涵蓋，動態依案別管理的最新設定計算 */
+function calcTotalSlotsByCounty(
+  casesList = CASES,
+  officeMap: Record<string, string[]> = CASE_OFFICE_MAP,
+  officeLookup = OFFICE_BY_CODE,
+): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const c of casesList) {
+    for (const code of officeMap[c.id] ?? []) {
+      for (const cid of officeLookup[code]?.counties ?? []) {
+        out[cid] = (out[cid] ?? 0) + 1
+      }
+    }
   }
+  return out
 }
 
 export function buildTaiwanTree(selectedOfficesByCase?: SelectedOfficesByCase): {
@@ -206,30 +215,42 @@ export function buildTaiwanTree(selectedOfficesByCase?: SelectedOfficesByCase): 
   index: Record<string, RegionNode>
   countyNodes: RegionNode[]
 } {
-  const snapshot = selectedOfficesByCase ? getFilterSnapshot(selectedOfficesByCase) : null
+  const storeState = selectedOfficesByCase ? useCaseFilter.getState() : null
+  const casesList = storeState?.cases ?? CASES
+  const officeMap = storeState?.caseOfficeMap ?? CASE_OFFICE_MAP
+  const officeLookup = storeState
+    ? Object.fromEntries(storeState.offices.map((o) => [o.code, o]))
+    : OFFICE_BY_CODE
+
+  const totalSlotsByCounty = calcTotalSlotsByCounty(casesList, officeMap, officeLookup)
+  const snapshot = selectedOfficesByCase
+    ? getFilterSnapshot(selectedOfficesByCase, casesList, officeMap, storeState?.offices)
+    : null
   const hasFilter = !!(snapshot && !snapshot.isAllSelected && !snapshot.isEmpty)
 
   const checkedCasesByCounty: Record<string, number> = {}
   if (hasFilter && selectedOfficesByCase) {
-    for (const c of CASES) {
+    for (const c of casesList) {
       selectedOfficesByCase[c.id]?.forEach((code) => {
-        for (const cid of countySlots(code)) checkedCasesByCounty[cid] = (checkedCasesByCounty[cid] ?? 0) + 1
+        for (const cid of officeLookup[code]?.counties ?? []) {
+          checkedCasesByCounty[cid] = (checkedCasesByCounty[cid] ?? 0) + 1
+        }
       })
     }
   }
 
   const counties = COUNTIES.map((c) => {
     if (!hasFilter) {
-      // 未篩選或全選：依預設（TTT 台東為未部署）；不在任何案別區處的縣市一律視為未部署（2026-12-03），
+      // 未篩選或全選：依預設（TTT 台東為未部署）；不在任何案別區處的縣市一律視為未部署，
       // 「全部」才會等於各案區處加總，取消單一區處時只少那一塊
-      return buildCounty(c, c.deployed !== false && (TOTAL_SLOTS_BY_COUNTY[c.id] ?? 0) > 0, 1)
+      return buildCounty(c, c.deployed !== false && (totalSlotsByCounty[c.id] ?? 0) > 0, 1)
     }
     const checkedCount = checkedCasesByCounty[c.id] ?? 0
     if (checkedCount <= 0) {
       return buildCounty(c, false, 0)
     }
-    const totalCount = TOTAL_SLOTS_BY_COUNTY[c.id] ?? 1
-    return buildCounty(c, true, checkedCount / totalCount)
+    const totalCount = Math.max(1, totalSlotsByCounty[c.id] ?? 1)
+    return buildCounty(c, true, Math.min(1, checkedCount / totalCount))
   })
   const root = finalize({
     id: 'TW',

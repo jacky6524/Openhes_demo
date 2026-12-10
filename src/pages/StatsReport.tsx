@@ -262,7 +262,7 @@ const SEED: Array<[ReportType, 'auto' | 'manual', string, number, JobState, stri
     '全區處 10-11 月異常排查匯出',
     0.8,
     'error',
-    '資料庫查詢逾時（ERR_DB_TIMEOUT_504）：本次匯出涵蓋全區處 185,420 顆電表、跨 31 天 LP/ALT/MN 明細，預估總列數達 14,820,000 列，已超出單次批次彙整記憶體上限（8 GB）與查詢逾時門檻（180 秒）。受影響分片：shard-north-02、shard-central-01；建議縮小查詢日期區間至 7 天內，或改以單一案別／區處分批執行，若需全量匯出請改由自動排程於離峰時段（02:00～05:00）分檔產生。',
+    'ERR_504 資料庫查詢逾時',
     { dataTypes: ['LP', 'ALT', 'MN'], from: '2026-10-19', to: '2026-11-18' },
   ],
   ['電表狀態報表', 'auto', '每日全案別電表狀態例行報表', 4.1, 'done', '', {}],
@@ -270,7 +270,7 @@ const SEED: Array<[ReportType, 'auto' | 'manual', string, number, JobState, stri
   ['DCU狀態報表', 'auto', '四五案 DCU 狀態每日例行報表', 4.4, 'done', '', { cases: ['case4', 'case5'] }],
   ['電表讀表問題報表', 'auto', '電表讀表問題近3日自動追蹤', 4.7, 'done', '', {}],
   ['台電未穩定收值報表', 'auto', '台電未穩定收值每週追蹤報表', 5.0, 'done', '', {}],
-  ['讀表資料', 'manual', '北南(01) LP 抽查', 5.3, 'error', '查詢逾時：資料量過大，請縮短區間或分案別產生', { dataTypes: ['LP'], from: '2026-10-19', to: '2026-11-18' }],
+  ['讀表資料', 'manual', '北南(01) LP 抽查', 5.3, 'error', 'ERR_413 查詢資料量超出上限', { dataTypes: ['LP'], from: '2026-10-19', to: '2026-11-18' }],
   ['台電DR執行清單', 'manual', '', 6.2, 'done', '', { drDays: '3' }],
   ['電表狀態報表', 'auto', '二案電表狀態例行報表', 28.3, 'done', '', { cases: ['case2'] }],
   ['電表狀態報表', 'auto', '四案電表狀態例行報表', 28.5, 'done', '', { cases: ['case4'] }],
@@ -696,7 +696,7 @@ export function StatsReport() {
                 type="button"
                 onClick={submit}
                 disabled={invalid}
-                className="inline-flex h-9 items-center justify-center rounded-lg bg-ink px-4 text-[13px] font-semibold text-white shadow hover:opacity-90 disabled:opacity-40 transition-opacity"
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-4 text-[13px] font-semibold text-white shadow hover:opacity-90 disabled:opacity-40 transition-opacity"
               >
                 產生報表
               </button>
@@ -785,7 +785,7 @@ export function StatsReport() {
                 type="button"
                 onClick={submit}
                 disabled={invalid}
-                className="inline-flex h-9 items-center justify-center rounded-lg bg-ink px-4 text-[13px] font-semibold text-white shadow hover:opacity-90 disabled:opacity-40 transition-opacity"
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-4 text-[13px] font-semibold text-white shadow hover:opacity-90 disabled:opacity-40 transition-opacity"
               >
                 {editingScheduleId ? '更新排程設定' : '儲存排程設定'}
               </button>
@@ -917,7 +917,7 @@ export function StatsReport() {
                 setShowScheduleModal(false)
                 setNotice('排程設定已更新')
               }}
-              className="inline-flex h-8 items-center justify-center rounded-lg bg-ink px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
+              className="inline-flex h-8 items-center justify-center rounded-lg bg-[#E7000B] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
             >
               儲存
             </button>
@@ -927,7 +927,7 @@ export function StatsReport() {
             <div className="rounded-xl border border-border overflow-hidden">
               <table className="w-full text-left text-[13px] border-collapse">
                 <thead>
-                  <tr className="border-b border-border bg-inset/60 text-ink-sub">
+                  <tr className="border-b border-border bg-inset text-ink-sub">
                     <th className="px-3.5 py-2.5 font-medium">排程名稱 / 報表類型</th>
                     <th className="px-3.5 py-2.5 font-medium">週期與時間</th>
                     <th className="px-3.5 py-2.5 font-medium">資料區間</th>
@@ -1117,14 +1117,15 @@ function JobRow({
       <tr className="border-b border-divider bg-inset/45">
         <td />
         <td colSpan={7} className="px-3 pb-3 pt-0">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-border/70 bg-surface px-3.5 py-2.5 text-[12.5px]">
-            <span className="font-semibold text-ink-sub">篩選條件</span>
-            {conditionsOf(j.form).map(([k, v]) => (
-              <span key={k} className="whitespace-nowrap">
-                <span className="text-ink-mut">{k}：</span>
-                <span className="text-ink">{v}</span>
-              </span>
-            ))}
+          <div className="rounded-lg border border-border/70 bg-surface px-4 py-3">
+            <div className="flex flex-wrap gap-x-7 gap-y-2.5">
+              {conditionsOf(j.form).map(([k, v]) => (
+                <div key={k} className="flex flex-col gap-0.5">
+                  <span className="text-[11.5px] text-ink-mut">{k}</span>
+                  <span className="text-[13px] font-medium text-ink">{v}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </td>
       </tr>

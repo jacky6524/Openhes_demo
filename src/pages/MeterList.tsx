@@ -172,6 +172,21 @@ export function MeterList() {
           <FilterField label="電表群組">
             <Select value={draft.group} onChange={(v) => set('group', v)} options={METER_GROUPS} />
           </FilterField>
+          {/* 選填：有填才只列出掛在該 DCU 底下的電表；沒有 DCU 的電表此時不會出現 */}
+          <FilterField label="DCU（選填）">
+            <div className="flex items-center gap-2">
+              <select value={draft.dcuField} onChange={(e) => set('dcuField', e.target.value as DcuField)} className={`${BOX} w-[118px]`}>
+                {DCU_FIELDS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+              </select>
+              <input
+                value={draft.dcuText}
+                onChange={(e) => set('dcuText', e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && apply()}
+                placeholder="請輸入"
+                className={`${BOX} w-[150px]`}
+              />
+            </div>
+          </FilterField>
         </div>
 
         {/* 第二排：搜尋列與按鈕 —— 依使用者需求：按鈕移至第二排搜尋列旁 */}
@@ -190,27 +205,12 @@ export function MeterList() {
               />
             </div>
           </FilterField>
-          {/* 選填：有填才只列出掛在該 DCU 底下的電表；沒有 DCU 的電表此時不會出現 */}
-          <FilterField label="DCU（選填）">
-            <div className="flex items-center gap-2">
-              <select value={draft.dcuField} onChange={(e) => set('dcuField', e.target.value as DcuField)} className={`${BOX} w-[118px]`}>
-                {DCU_FIELDS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-              </select>
-              <input
-                value={draft.dcuText}
-                onChange={(e) => set('dcuText', e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && apply()}
-                placeholder="請輸入"
-                className={`${BOX} w-[150px]`}
-              />
-            </div>
-          </FilterField>
           <SearchButtons onSearch={apply} onReset={resetAll} />
         </div>
 
-        {/* 表格 —— 自己是捲動容器、表頭 sticky；欄寬隨視窗伸縮，不出現左右捲軸 */}
-        <div className="min-h-0 flex-1 overflow-auto px-4" onScroll={onScroll}>
-          <table className="w-full table-auto text-[13px] border-collapse">
+        {/* 表格 —— 自己是捲動容器、表頭 sticky；滿寬無外層左右留白，首末儲存格保有內距 */}
+        <div className="min-h-0 flex-1 overflow-auto" onScroll={onScroll}>
+          <table className="w-full table-auto text-[13px] border-collapse [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4">
             {/* 欄位與順序比照正式機（2026-11-11 API 欄位文件 §4.4）；「狀態」欄 2026-12-03 依業主意見加回，比照 DCU清單 */}
             {/* 2026-11-19 業主：內容與標題都盡量不換行 —— 不給固定欄寬，表格用 auto 版面讓每欄依內容取寬；
                 寬度夠時全部一行，不夠時只有標題在指定位置（\n）換行、地址縮成兩行，再不夠才左右捲動 */}

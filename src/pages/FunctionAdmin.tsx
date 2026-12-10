@@ -45,23 +45,22 @@ export function FunctionAdmin() {
         <span className="flex-1" />
         <button
           onClick={() => setAdding(true)}
-          className="rounded-lg bg-ink px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90"
+          className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90"
         >
           新增功能
         </button>
       </div>
 
-      <div className="mx-6 mb-6 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface shadow-card">
-
+      <div className="mx-6 mb-6 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-surface shadow-card">
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full min-w-[1040px] border-collapse text-[13.5px]">
-            <thead className="sticky top-0 z-10 bg-surface text-ink-sub">
+          <table className="w-full min-w-[1040px] border-collapse text-[13px] [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4">
+            <thead className="sticky top-0 z-20 bg-inset text-ink-sub">
               <tr className="border-b border-border">
-                <Th className="w-[34%]">
+                <Th className="w-[34%] bg-inset">
                   <SearchHead label="頁面名稱" value={q} open={menu === 'page'}
                     onToggle={() => setMenu(menu === 'page' ? null : 'page')} onChange={setQ} />
                 </Th>
-                <Th className="w-[36%]">
+                <Th className="w-[36%] bg-inset">
                   <FilterHead label="可執行功能" open={menu === 'action'} onToggle={() => setMenu(menu === 'action' ? null : 'action')}>
                     <MenuItem active={actionFilter === ALL} onClick={() => { setActionFilter(ALL); setMenu(null) }}>全部</MenuItem>
                     {pool.map((a) => (
@@ -69,21 +68,21 @@ export function FunctionAdmin() {
                     ))}
                   </FilterHead>
                 </Th>
-                <Th>
+                <Th className="bg-inset">
                   <SortHead label="最後更新時間" active dir={sortDir} onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))} />
                 </Th>
-                <Th className="w-[70px]" />
+                <Th className="w-[70px] bg-inset" />
               </tr>
             </thead>
             <tbody>
               {rows.map((f) => (
-                <tr key={f.id} className="border-b border-divider hover:bg-inset/40">
-                  <td className="px-3 py-2.5 font-medium text-ink">{f.page}</td>
-                  <td className="px-3 py-2.5 text-ink-sub">
+                <tr key={f.id} className="border-b border-divider align-middle hover:bg-inset/40">
+                  <td className="px-3 py-3 font-medium text-ink">{f.page}</td>
+                  <td className="px-3 py-3 text-ink-sub">
                     {f.actions.length ? f.actions.join('、') : <span className="text-ink-mut">—</span>}
                   </td>
-                  <td className="px-3 py-2.5 tabular-nums text-ink-sub">{f.updatedAt}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-3 tabular-nums text-ink-sub">{f.updatedAt}</td>
+                  <td className="px-3 py-3">
                     <div className="flex items-center justify-end">
                       <button onClick={() => setEditing(f)} title="編輯可執行功能" className="text-ink-mut hover:text-brand">
                         <Pencil size={15} />

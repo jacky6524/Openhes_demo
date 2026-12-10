@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { ArrowRight, ChevronDown, Search } from 'lucide-react'
 import { FIELD_BOX } from '@/components/shared/TargetSearch'
 import { useDeviceGroups, GROUP_KINDS, type GroupKind } from '@/store/useDeviceGroups'
 
@@ -104,15 +104,16 @@ export function RangeInput({ from, to, maxMonths, stepMin = 15, className = '', 
   )
 }
 
-/** 清除條件／搜尋兩顆按鈕（兩頁同一組樣式）。與下拉、日期區間同為 36px 高（h-9，2026-11-11） */
+/** 搜尋／重設兩顆按鈕（兩頁同一組樣式）。與下拉、日期區間同為 36px 高（h-9，2026-11-11） */
 export function QueryButtons({ onClear, onSearch }: { onClear: () => void; onSearch: () => void }) {
   return (
     <>
-      <button onClick={onClear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
-        清除條件
-      </button>
-      <button onClick={onSearch} className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1F2939] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">
+      <button onClick={onSearch} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#E7000B] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">
+        <Search size={14} className="shrink-0" />
         搜尋
+      </button>
+      <button onClick={onClear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
+        重設
       </button>
     </>
   )

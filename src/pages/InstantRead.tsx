@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Check, Files, RotateCw, X } from 'lucide-react'
+import { Check, Files, RotateCw, Search, X } from 'lucide-react'
 import { Th, SortHead, StampLines, InfiniteFooter, useInfiniteRows, RED, type SortDir } from '@/components/table/tableBits'
 import { fmtDate } from '@/lib/format'
 import { SimpleModal, BTN_PRIMARY } from '@/components/shared/SimpleModal'
@@ -118,7 +118,7 @@ export function InstantRead() {
         />
         <div className="flex flex-wrap items-end gap-2">
           <Field label="選擇資料類型">
-            <select value={draft.dataType} onChange={(e) => set('dataType', e.target.value as OdrKey)} className={`${FIELD_BOX} w-[200px]`}>
+            <select value={draft.dataType} onChange={(e) => set('dataType', e.target.value as OdrKey)} className={`${FIELD_BOX} h-9 py-0 w-[200px]`}>
               {ODR_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
             </select>
           </Field>
@@ -129,10 +129,10 @@ export function InstantRead() {
             </fieldset>
           </Field>
           <Field label="最後資料 (筆)">
-            <input value={draft.lastN} onChange={(e) => set('lastN', e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="全部" className={`${FIELD_BOX} w-[120px]`} />
+            <input value={draft.lastN} onChange={(e) => set('lastN', e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="全部" className={`${FIELD_BOX} h-9 py-0 w-[120px]`} />
           </Field>
           <Field label="設定逾期時間 (10分鐘起)">
-            <input value={draft.overdue} onChange={(e) => set('overdue', e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="10" className={`${FIELD_BOX} w-[176px]`} />
+            <input value={draft.overdue} onChange={(e) => set('overdue', e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="10" className={`${FIELD_BOX} h-9 py-0 w-[176px]`} />
           </Field>
           <Field label="讀表備註">
             <input value={draft.note} onChange={(e) => set('note', e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="Input" className={`${FIELD_BOX} w-[240px]`} />
@@ -208,7 +208,8 @@ function TaskPanel({ base }: { base: ReadTask[] }) {
         <Field label="排程時間">
           <RangeInput from={draft.from} to={draft.to} onChange={(from, to) => setDraft({ from, to })} />
         </Field>
-        <button onClick={() => setSched(draft)} className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1F2939] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">
+        <button onClick={() => setSched(draft)} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#E7000B] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">
+          <Search size={14} className="shrink-0" />
           搜尋
         </button>
         <button

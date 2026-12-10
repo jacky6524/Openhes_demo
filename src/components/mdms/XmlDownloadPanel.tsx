@@ -167,12 +167,12 @@ export function XmlDownloadPanel({
       <div className="flex flex-col gap-2 pt-2">
         <div className="flex gap-2">
           <button onClick={clear} className="h-9 rounded-lg border border-border bg-surface px-3 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
-            清除條件
+            重設
           </button>
           <button
             onClick={download}
             disabled={types.length === 0}
-            className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-ink text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-brand-soft text-[13px] font-semibold text-brand hover:bg-brand-soft-hover transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
             下載
           </button>

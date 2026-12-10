@@ -154,38 +154,43 @@ export function RegistrationConflict() {
         <PageTitle title="註冊衝突" />
       </div>
 
-      <Panel title="衝突數量統計" className="shrink-0">
-        <div className="grid grid-cols-5 items-stretch gap-3">
-          {/* 衝突總數（HES 與回報不符，不含未匯入資料） */}
-          <Stat
-            label="衝突總數"
-            value={CONFLICT_TOTAL}
-            tone={CONFLICT_TONE}
-            breakdown={[
-              { label: '單項不符', value: SINGLE_CONFLICT_COUNT },
-              { label: '多項不符', value: MULTI_CONFLICT_COUNT },
-            ]}
-            active={filterMode === 'conflict'}
-            onClick={() => toggleFilter('conflict')}
-          />
-          {FIELDS.map((k) => {
-            const pct = CONFLICT_TOTAL ? (COUNT[k] / CONFLICT_TOTAL) * 100 : 0
-            return (
-              <Stat
-                key={k}
-                label={REASON[k].stat}
-                value={COUNT[k]}
-                progress={{ pct, basisLabel: '佔衝突總數', ratioText: `${COUNT[k]} / ${CONFLICT_TOTAL} 筆` }}
-                tone={REASON[k]}
-                active={filterMode === k}
-                onClick={() => toggleFilter(k)}
-              />
-            )
-          })}
+      <div className="grid shrink-0 grid-cols-[minmax(0,4fr)_minmax(0,1fr)] items-stretch gap-3">
+        {/* 左：衝突數量統計（衝突總數與三項欄位不符包在同一組） */}
+        <Panel title="衝突數量統計" className="flex min-w-0 flex-col">
+          <div className="grid flex-1 grid-cols-4 items-stretch gap-3">
+            {/* 衝突總數（HES 與回報不符，不含未匯入資料） */}
+            <Stat
+              label="衝突總數"
+              value={CONFLICT_TOTAL}
+              tone={CONFLICT_TONE}
+              breakdown={[
+                { label: '單項不符', value: SINGLE_CONFLICT_COUNT },
+                { label: '多項不符', value: MULTI_CONFLICT_COUNT },
+              ]}
+              active={filterMode === 'conflict'}
+              onClick={() => toggleFilter('conflict')}
+            />
+            {FIELDS.map((k) => {
+              const pct = CONFLICT_TOTAL ? (COUNT[k] / CONFLICT_TOTAL) * 100 : 0
+              return (
+                <Stat
+                  key={k}
+                  label={REASON[k].stat}
+                  value={COUNT[k]}
+                  progress={{ pct, basisLabel: '佔衝突總數', ratioText: `${COUNT[k]} / ${CONFLICT_TOTAL} 筆` }}
+                  tone={REASON[k]}
+                  active={filterMode === k}
+                  onClick={() => toggleFilter(k)}
+                />
+              )
+            })}
+          </div>
+        </Panel>
 
-          {/* 未匯入資料（獨立統計，不計入衝突總數） */}
+        {/* 右：未匯入資料（獨立卡片，不計入衝突總數） */}
+        <Panel title="未匯入資料" className="flex min-w-0 flex-col">
           <Stat
-            label={REASON.unimported.stat}
+            label="尚未匯入系統"
             value={COUNT.unimported}
             progress={{
               pct: ROWS.length ? (COUNT.unimported / ROWS.length) * 100 : 0,
@@ -195,9 +200,10 @@ export function RegistrationConflict() {
             tone={REASON.unimported}
             active={filterMode === 'unimported'}
             onClick={() => toggleFilter('unimported')}
+            className="flex-1"
           />
-        </div>
-      </Panel>
+        </Panel>
+      </div>
 
       <Panel title="註冊衝突列表" className="flex min-h-0 flex-1 flex-col">
         <div className="mb-3 flex shrink-0 flex-wrap items-end gap-2">
@@ -327,6 +333,7 @@ function Stat({
   tone,
   active,
   onClick,
+  className = '',
 }: {
   label: string
   value: number
@@ -335,6 +342,7 @@ function Stat({
   tone: { line: string; tint: string }
   active: boolean
   onClick: () => void
+  className?: string
 }) {
   return (
     <button
@@ -342,7 +350,7 @@ function Stat({
       onClick={onClick}
       aria-pressed={active}
       title={active ? '目前篩選條件（再點一次取消）' : `篩選「${label}」`}
-      className="flex flex-col justify-between rounded-card px-4 pb-3.5 pt-3 text-left transition-shadow hover:shadow-card"
+      className={`flex flex-col justify-between rounded-card px-4 pb-3.5 pt-3 text-left transition-shadow hover:shadow-card ${className}`}
       style={{
         background: tone.tint,
         boxShadow: active ? `inset 0 0 0 2px ${tone.line}` : undefined,

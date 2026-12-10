@@ -3,6 +3,7 @@ import { ClipboardList } from 'lucide-react'
 import { Th, FilterHead, MenuItem, InfiniteFooter, useInfiniteRows } from '@/components/table/tableBits'
 import { PageTitle } from '@/components/shared/PageTitle'
 import { SpectrumChart } from '@/components/module/SpectrumChart'
+import { ChannelManageModal } from '@/components/module/ChannelManageModal'
 import { LANES, laneColor, CHANNEL_ROWS, rowKey, type Lane, type ChannelRow } from '@/data/channelPlan'
 
 /**
@@ -21,13 +22,15 @@ const ALL = 'ALL'
 const fmt = (f: number) => (Math.round(f * 100) / 100).toString()
 
 export function ChannelPlan() {
+  const [allRows, setAllRows] = useState<ChannelRow[]>(() => CHANNEL_ROWS)
   const [vendor, setVendor] = useState<string>(ALL)
   const [open, setOpen] = useState(false)
+  const [manageOpen, setManageOpen] = useState(false)
   const [hover, setHover] = useState<string[]>([])
   const [selected, setSelected] = useState<string | null>(null)
-  const rows = CHANNEL_ROWS.filter((r) => vendor === ALL || r.lane === vendor)
+  const rows = allRows.filter((r) => vendor === ALL || r.lane === vendor)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const { visible, sentinelRef, hasMore } = useInfiniteRows(rows.length, [vendor], 40)
+  const { visible, sentinelRef, hasMore } = useInfiniteRows(rows.length, [vendor, allRows.length], 40)
 
   const scrollToRow = (k: string) => {
     const container = scrollRef.current
@@ -46,7 +49,7 @@ export function ChannelPlan() {
     if (!k) return
 
     // 若點選的項目所屬廠商被目前過濾器隱藏，切回 ALL 以確保表格列顯示
-    const targetRow = CHANNEL_ROWS.find((r) => rowKey(r) === k)
+    const targetRow = allRows.find((r) => rowKey(r) === k)
     if (targetRow && vendor !== ALL && targetRow.lane !== vendor) {
       setVendor(ALL)
     }
@@ -56,9 +59,29 @@ export function ChannelPlan() {
     setTimeout(() => scrollToRow(k), 120)
   }
 
+  // 頻道管理：按右上「儲存」後一次套用所有變更
+  const handleApplyChannels = (nextRows: ChannelRow[], focusKey?: string | null) => {
+    setAllRows(nextRows)
+    setHover([])
+    if (focusKey && nextRows.some((r) => rowKey(r) === focusKey)) {
+      setSelected(focusKey)
+    } else if (selected && !nextRows.some((r) => rowKey(r) === selected)) {
+      setSelected(null)
+    }
+  }
+
   return (
     <div className="flex h-full min-w-[1280px] flex-col gap-3 p-4">
-      <PageTitle title="頻道規劃" icon={<ClipboardList size={20} className="text-brand" />} />
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <PageTitle title="頻道規劃" icon={<ClipboardList size={20} className="text-brand" />} />
+        <button
+          type="button"
+          onClick={() => setManageOpen(true)}
+          className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90"
+        >
+          頻道管理
+        </button>
+      </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-card">
         <div ref={scrollRef} className="min-h-[220px] flex-1 overflow-auto">
@@ -121,7 +144,15 @@ export function ChannelPlan() {
         <InfiniteFooter loaded={Math.min(visible, rows.length)} total={rows.length} hasMore={hasMore} onTop={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
       </div>
 
-      <SpectrumChart rows={CHANNEL_ROWS} focus={vendor === ALL ? null : (vendor as Lane)} highlight={hover} onHover={setHover} selected={selected} onSelect={handleSelect} />
+      <SpectrumChart rows={allRows} focus={vendor === ALL ? null : (vendor as Lane)} highlight={hover} onHover={setHover} selected={selected} onSelect={handleSelect} />
+
+      {manageOpen && (
+        <ChannelManageModal
+          rows={allRows}
+          onApply={handleApplyChannels}
+          onClose={() => setManageOpen(false)}
+        />
+      )}
     </div>
   )
 }

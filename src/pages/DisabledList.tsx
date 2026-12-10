@@ -255,7 +255,7 @@ function DisabledTable<R extends { enabled: boolean }>({
             onClick={() => setConfirm(true)}
             disabled={checked.size === 0}
             title={checked.size === 0 ? `請先勾選要啟用的${noun}` : '批次啟用（暫不啟用，僅供瀏覽）'}
-            className="flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-lg bg-[#E7000B] px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Ban size={14} strokeWidth={2.4} className="shrink-0" />
             <span>批次啟用{checked.size > 0 && ` (${checked.size})`}</span>
@@ -273,13 +273,13 @@ function DisabledTable<R extends { enabled: boolean }>({
           )}
           <thead>
             <tr className="text-ink-sub">
-              <Th className="sticky top-0 z-10 w-[44px] bg-inset">
+              <Th className="sticky top-0 z-10 w-[44px] border-b border-border bg-inset">
                 <Check checked={allChecked} indeterminate={!allChecked && someChecked} onChange={toggleAll} />
               </Th>
               {cols.map((c) => (
                 <Th
                   key={c.key}
-                  className={`sticky top-0 z-10 bg-inset ${fixed ? '!whitespace-normal' : 'whitespace-nowrap'} ${
+                  className={`sticky top-0 z-10 border-b border-border bg-inset ${fixed ? '!whitespace-normal' : 'whitespace-nowrap'} ${
                     c.center ? '!text-center' : c.right ? '!text-right' : ''
                   }`}
                 >
@@ -337,7 +337,7 @@ function DisabledTable<R extends { enabled: boolean }>({
               <button
                 disabled
                 title="暫不啟用，無法執行操作"
-                className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:hover:bg-brand`}
+                className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:hover:opacity-40`}
               >
                 確認啟用
               </button>

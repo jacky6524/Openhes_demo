@@ -10,6 +10,7 @@ import { DeviceRecord } from '@/pages/DeviceRecord'
 import { DisabledList } from '@/pages/DisabledList'
 import { DeviceModule } from '@/pages/DeviceModule'
 import { ChannelPlan } from '@/pages/ChannelPlan'
+import { CaseManage } from '@/pages/CaseManage'
 import { InstantRead } from '@/pages/InstantRead'
 import { MdmsUpload } from '@/pages/MdmsUpload'
 import { StatsReport } from '@/pages/StatsReport'
@@ -46,6 +47,8 @@ export default function App() {
         <DeviceModule />
       ) : view === 'channelPlan' ? (
         <ChannelPlan />
+      ) : view === 'caseManage' ? (
+        <CaseManage />
       ) : view === 'instantRead' ? (
         <InstantRead />
       ) : view === 'mdmsUpload' ? (

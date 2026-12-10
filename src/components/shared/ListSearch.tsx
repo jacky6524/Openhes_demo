@@ -5,12 +5,12 @@ import { Search } from 'lucide-react'
  * 2026-09-23 依業主意見：兩頁進來預設不載入清單，要按「搜尋」才查詢。
  */
 
-/** 清除條件／搜尋 按鈕組 */
+/** 搜尋／重設 按鈕組 */
 export function SearchButtons({
   onSearch,
   onReset,
   searchLabel = '搜尋',
-  resetLabel = '清除條件',
+  resetLabel = '重設',
 }: {
   onSearch: () => void
   onReset: () => void
@@ -21,17 +21,18 @@ export function SearchButtons({
     <div className="flex items-center gap-2">
       <button
         type="button"
-        onClick={onReset}
-        className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[13px] font-medium text-ink hover:bg-inset transition-colors"
+        onClick={onSearch}
+        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#E7000B] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
       >
-        {resetLabel}
+        <Search size={14} className="shrink-0" />
+        {searchLabel}
       </button>
       <button
         type="button"
-        onClick={onSearch}
-        className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1F2939] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
+        onClick={onReset}
+        className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand transition-colors"
       >
-        {searchLabel}
+        {resetLabel}
       </button>
     </div>
   )

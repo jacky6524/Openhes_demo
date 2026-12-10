@@ -200,7 +200,7 @@ export function DeviceGroups() {
                       <button onClick={removeChecked} className="rounded-lg bg-danger px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90">刪除{kindOf(kind).short}</button>
                     </>
                   ) : (
-                    <button onClick={() => setModal({ type: 'add' })} className="rounded-lg bg-ink px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90">新增{kindOf(kind).short}</button>
+                    <button onClick={() => setModal({ type: 'add' })} className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90">新增{kindOf(kind).short}</button>
                   )}
                 </div>
               </div>
@@ -209,12 +209,12 @@ export function DeviceGroups() {
                 <table className="w-full text-[14px] border-collapse">
                   <thead>
                     <tr className="text-ink-sub">
-                      <Th className="sticky top-0 z-10 w-[44px] bg-inset">
+                      <Th className="sticky top-0 z-10 w-[44px] border-b border-border bg-inset">
                         <Check checked={allChecked} indeterminate={!allChecked && someChecked} onChange={toggleAll} />
                       </Th>
-                      <Th className="sticky top-0 z-10 bg-inset"><SortHead label={c1} active={sortKey === 'id'} dir={sortDir} onClick={() => toggleSort('id')} /></Th>
-                      <Th className="sticky top-0 z-10 bg-inset"><SortHead label={c2} active={sortKey === 'code'} dir={sortDir} onClick={() => toggleSort('code')} /></Th>
-                      <Th className="sticky top-0 z-10 bg-inset">{c3}</Th>
+                      <Th className="sticky top-0 z-10 border-b border-border bg-inset"><SortHead label={c1} active={sortKey === 'id'} dir={sortDir} onClick={() => toggleSort('id')} /></Th>
+                      <Th className="sticky top-0 z-10 border-b border-border bg-inset"><SortHead label={c2} active={sortKey === 'code'} dir={sortDir} onClick={() => toggleSort('code')} /></Th>
+                      <Th className="sticky top-0 z-10 border-b border-border bg-inset">{c3}</Th>
                     </tr>
                   </thead>
                   <tbody>

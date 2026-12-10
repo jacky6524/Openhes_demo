@@ -77,12 +77,46 @@ export const CITY_OFFICE: Record<string, { code: string; name: string }> = {
   金門縣: { code: '18', name: '金門' },
 }
 
-/** 縣市名 → 地圖縣市代碼（與 mockData 的 COUNTIES id 一致） */
-const COUNTY_ID_BY_NAME: Record<string, string> = {
-  台北市: 'TPE', 新北市: 'NTPC', 基隆市: 'KEE', 桃園市: 'TYC', 新竹市: 'HSC', 新竹縣: 'HSCC', 苗栗縣: 'MIA',
-  台中市: 'TCH', 彰化縣: 'CHA', 南投縣: 'NTO', 雲林縣: 'YUN', 嘉義市: 'CYI', 嘉義縣: 'CYC', 台南市: 'TNN',
-  高雄市: 'KHH', 屏東縣: 'PIF', 宜蘭縣: 'ILA', 花蓮縣: 'HUA', 台東縣: 'TTT', 澎湖縣: 'PEH', 金門縣: 'KMN', 連江縣: 'LJU',
+/** 台灣 22 縣市清單（與地圖縣市代碼一致，供案別管理頁與地圖連動使用） */
+export interface CountyDef {
+  id: string
+  name: string
+  area: '北部' | '中部' | '南部' | '東部' | '離島'
 }
+
+export const TAIWAN_COUNTIES: CountyDef[] = [
+  { id: 'KEE', name: '基隆市', area: '北部' },
+  { id: 'TPE', name: '台北市', area: '北部' },
+  { id: 'NTPC', name: '新北市', area: '北部' },
+  { id: 'TYC', name: '桃園市', area: '北部' },
+  { id: 'HSC', name: '新竹市', area: '北部' },
+  { id: 'HSCC', name: '新竹縣', area: '北部' },
+  { id: 'ILA', name: '宜蘭縣', area: '北部' },
+  { id: 'MIA', name: '苗栗縣', area: '中部' },
+  { id: 'TCH', name: '台中市', area: '中部' },
+  { id: 'CHA', name: '彰化縣', area: '中部' },
+  { id: 'NTO', name: '南投縣', area: '中部' },
+  { id: 'YUN', name: '雲林縣', area: '中部' },
+  { id: 'CYI', name: '嘉義市', area: '南部' },
+  { id: 'CYC', name: '嘉義縣', area: '南部' },
+  { id: 'TNN', name: '台南市', area: '南部' },
+  { id: 'KHH', name: '高雄市', area: '南部' },
+  { id: 'PIF', name: '屏東縣', area: '南部' },
+  { id: 'HUA', name: '花蓮縣', area: '東部' },
+  { id: 'TTT', name: '台東縣', area: '東部' },
+  { id: 'PEH', name: '澎湖縣', area: '離島' },
+  { id: 'KMN', name: '金門縣', area: '離島' },
+  { id: 'LJU', name: '連江縣', area: '離島' },
+]
+
+export const COUNTY_NAME_BY_ID: Record<string, string> = Object.fromEntries(
+  TAIWAN_COUNTIES.map((c) => [c.id, c.name]),
+)
+
+/** 縣市名 → 地圖縣市代碼（與 mockData 的 COUNTIES id 一致） */
+const COUNTY_ID_BY_NAME: Record<string, string> = Object.fromEntries(
+  TAIWAN_COUNTIES.map((c) => [c.name, c.id]),
+)
 
 /** 「案別×區處」組合鍵，例如 case4:16 */
 export const slotKey = (caseId: string, officeCode: string) => `${caseId}:${officeCode}`

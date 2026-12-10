@@ -164,7 +164,7 @@ export function MeterTransferPanel({ model }: { model: string }) {
           <button
             disabled={!picked.size || !targetOk}
             title={!picked.size ? '請先選取要轉移的電表' : !targetOk ? '請輸入有效的目標 DCU 編號' : `將 ${picked.size} 顆電表轉移至 ${t}`}
-            className="flex-1 rounded-lg bg-brand px-4 py-1.5 text-[13px] font-medium text-white hover:bg-brand-deep disabled:opacity-40"
+            className="flex-1 rounded-lg bg-[#E7000B] px-4 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-40 transition-opacity"
           >
             確定轉移
           </button>

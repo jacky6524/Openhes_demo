@@ -118,7 +118,7 @@ export function DcuMeterPanel({
           {isDcu && (
             <button
               title="拓撲圖"
-              className="inline-flex items-center gap-1.5 rounded-md bg-brand text-white px-3 py-1 text-[12px] font-medium hover:bg-brand-deep"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#E7000B] text-white px-3 py-1 text-[12px] font-semibold hover:opacity-90 transition-opacity"
             >
               <Network size={13} />
               Topology

@@ -82,11 +82,12 @@ export function InstantQuery() {
             placeholder={`請輸入${MODES.find((x) => x.key === mode)!.label}`}
             className={`${BOX} w-[480px]`}
           />
-          <button onClick={clear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
-            清除條件
-          </button>
-          <button onClick={search} className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1F2939] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">
+          <button onClick={search} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#E7000B] px-4 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity">
+            <Search size={14} className="shrink-0" />
             搜尋
+          </button>
+          <button onClick={clear} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold text-ink-sub hover:border-brand hover:text-brand">
+            重設
           </button>
         </div>
       </div>
@@ -295,10 +296,16 @@ function connRows(hours: HourPoint[], t: ApiThreshold): string[][] {
 
 /* ───────────────────────── 圖表 ───────────────────────── */
 
-/** 圖表時序折線系列（24 小時連續讀表率，對齊 MDMS 色彩：LP 藍紫、ALT 粉紅） */
+/** 圖表時序折線系列（與系統總覽「讀表 × 連線概況」SharedMetricCard 同色） */
+const SERIES_COLOR = {
+  lp: '#5E5CE6',
+  alt: '#FF858D',
+  midnight: '#64D2FF',
+} as const
+
 const CHART_SERIES = [
-  { key: 'lp', label: 'LP 讀表率', short: 'LP', color: '#5B5BD6', note: '每 15 分 1 筆，每小時應收 4 筆' },
-  { key: 'alt', label: 'ALT 讀表率', short: 'ALT', color: '#D9588F', note: '每小時應收 1 筆' },
+  { key: 'lp', label: 'LP 讀表率', short: 'LP', color: SERIES_COLOR.lp, note: '每 15 分 1 筆，每小時應收 4 筆' },
+  { key: 'alt', label: 'ALT 讀表率', short: 'ALT', color: SERIES_COLOR.alt, note: '每小時應收 1 筆' },
 ] as const
 
 type ChartKey = 'lp' | 'alt'
@@ -306,7 +313,7 @@ type ChartKey = 'lp' | 'alt'
 /** 所有讀表類型（含每日結算型的 MN） */
 const RATE_SERIES = [
   ...CHART_SERIES,
-  { key: 'midnight', label: 'MN 午夜讀表', short: 'MN', color: '#0284C7', note: '每日 1 筆，00 點固定凍結讀值' },
+  { key: 'midnight', label: 'MN 午夜讀表', short: 'MN', color: SERIES_COLOR.midnight, note: '每日 1 筆，00 點固定凍結讀值' },
 ] as const
 
 const fmtPct = (n: number | null) => (n === null ? '--' : `${n % 1 ? n.toFixed(1) : n}%`)
@@ -379,14 +386,17 @@ function ReadRateCard({
           ].join(' ')}
           style={{
             background: focus === 'lp' ? '#EAEAFB' : '#F2F2FD',
-            borderColor: focus === 'lp' ? '#5B5BD6' : 'rgba(91, 91, 214, 0.22)',
-            boxShadow: focus === 'lp' ? 'inset 0 0 0 1.5px #5B5BD6' : undefined,
+            borderColor: focus === 'lp' ? SERIES_COLOR.lp : 'rgba(94, 92, 230, 0.24)',
+            boxShadow: focus === 'lp' ? `inset 0 0 0 1.5px ${SERIES_COLOR.lp}` : undefined,
           }}
           title={focus === 'lp' ? '目前顯示中（再點一次看全部）' : '每 15 分 1 筆，每小時應收 4 筆（點擊切換折線）'}
         >
-          <div className="text-[12.5px] font-semibold text-ink">LP 讀表率</div>
+          <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: SERIES_COLOR.lp }} />
+            LP 讀表率
+          </div>
           <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
-            <b className="text-[20px] font-bold" style={{ color: '#5B5BD6' }}>{fmtPct(lpTotal.rate)}</b>
+            <b className="text-[20px] font-bold" style={{ color: SERIES_COLOR.lp }}>{fmtPct(lpTotal.rate)}</b>
             <span className="text-[12px] text-ink-sub">{lpTotal.got} / {lpTotal.exp} 筆</span>
           </div>
         </button>
@@ -404,35 +414,38 @@ function ReadRateCard({
               : 'hover:shadow-card hover:-translate-y-0.5',
           ].join(' ')}
           style={{
-            background: focus === 'alt' ? '#FBE8F0' : '#FCEFF5',
-            borderColor: focus === 'alt' ? '#D9588F' : 'rgba(217, 88, 143, 0.22)',
-            boxShadow: focus === 'alt' ? 'inset 0 0 0 1.5px #D9588F' : undefined,
+            background: focus === 'alt' ? '#FFE4E6' : '#FFF1F2',
+            borderColor: focus === 'alt' ? SERIES_COLOR.alt : 'rgba(255, 133, 141, 0.32)',
+            boxShadow: focus === 'alt' ? `inset 0 0 0 1.5px ${SERIES_COLOR.alt}` : undefined,
           }}
           title={focus === 'alt' ? '目前顯示中（再點一次看全部）' : '每小時應收 1 筆（點擊切換折線）'}
         >
-          <div className="text-[12.5px] font-semibold text-ink">ALT 讀表率</div>
+          <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: SERIES_COLOR.alt }} />
+            ALT 讀表率
+          </div>
           <div className="mt-0.5 flex items-baseline gap-2 tabular-nums">
-            <b className="text-[20px] font-bold" style={{ color: '#D9588F' }}>{fmtPct(altTotal.rate)}</b>
+            <b className="text-[20px] font-bold" style={{ color: SERIES_COLOR.alt }}>{fmtPct(altTotal.rate)}</b>
             <span className="text-[12px] text-ink-sub">{altTotal.got} / {altTotal.exp} 筆</span>
           </div>
         </button>
 
-        {/* 午夜資料：每日只有 1 筆（00:00），結果不是「已收」就是「未收」—— 2026-12-03 業主嫌占位置，
-            由同寬卡片縮成窄的狀態塊，只標已收／未收，不再顯示百分比 */}
+        {/* 午夜資料：每日只有 1 筆（00:00），與系統總覽 MN 亮青色（#64D2FF）一致 */}
         <div
           className="flex shrink-0 flex-col justify-center rounded-lg border px-3 py-2"
           style={{
-            background: mnTotal.exp === 0 ? statusTok.inactive.bg : mnTotal.got > 0 ? statusTok.normal.bg : statusTok.danger.bg,
-            borderColor: mnTotal.exp === 0 ? statusTok.inactive.bd : mnTotal.got > 0 ? statusTok.normal.bd : statusTok.danger.bd,
+            background: '#EEF9FF',
+            borderColor: 'rgba(100, 210, 255, 0.45)',
           }}
           title="午夜資料（MN）每日 1 筆，00:00 固定凍結讀值"
         >
-          <div className="whitespace-nowrap text-[12px] font-semibold text-ink">
+          <div className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-ink">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: SERIES_COLOR.midnight }} />
             午夜資料 <span className="font-normal tabular-nums text-ink-sub">00:00</span>
           </div>
           <div
             className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[14px] font-bold"
-            style={{ color: mnTotal.exp === 0 ? statusTok.inactive.fg : mnTotal.got > 0 ? statusTok.normal.fg : statusTok.danger.fg }}
+            style={{ color: mnTotal.exp === 0 ? statusTok.inactive.fg : mnTotal.got > 0 ? SERIES_COLOR.midnight : statusTok.danger.fg }}
           >
             {mnTotal.exp === 0 ? '--' : mnTotal.got > 0 ? <><Check size={15} strokeWidth={3} />已收</> : <><X size={15} strokeWidth={3} />未收</>}
           </div>
@@ -471,11 +484,11 @@ function ReadRateCard({
                 type="linear"
                 dataKey="lp"
                 name="LP 讀表率"
-                stroke="#5B5BD6"
+                stroke={SERIES_COLOR.lp}
                 strokeWidth={focus === 'lp' ? 2.2 : 1.8}
                 fill="url(#iq-grad-lp)"
                 connectNulls={false}
-                dot={{ r: 2.5, fill: '#fff', stroke: '#5B5BD6', strokeWidth: 1.5 }}
+                dot={{ r: 2.5, fill: '#fff', stroke: SERIES_COLOR.lp, strokeWidth: 1.5 }}
                 activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
                 isAnimationActive={false}
               />
@@ -487,11 +500,11 @@ function ReadRateCard({
                 type="linear"
                 dataKey="alt"
                 name="ALT 讀表率"
-                stroke="#D9588F"
+                stroke={SERIES_COLOR.alt}
                 strokeWidth={focus === 'alt' ? 2.2 : 1.8}
                 fill="url(#iq-grad-alt)"
                 connectNulls={false}
-                dot={{ r: 2.5, fill: '#fff', stroke: '#D9588F', strokeWidth: 1.5 }}
+                dot={{ r: 2.5, fill: '#fff', stroke: SERIES_COLOR.alt, strokeWidth: 1.5 }}
                 activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }}
                 isAnimationActive={false}
               />

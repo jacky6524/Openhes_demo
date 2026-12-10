@@ -3,6 +3,14 @@ import { ClipboardList } from 'lucide-react'
 import { Th, FilterHead, MenuItem, InfiniteFooter, useInfiniteRows } from '@/components/table/tableBits'
 import { PageTitle } from '@/components/shared/PageTitle'
 import { PillTabs } from '@/components/shared/PillTabs'
+import {
+  ModuleManageModal,
+  MODULE_COMMS,
+  MODULE_KINDS,
+  type ModuleComm,
+  type ModuleKind,
+  type ModuleRow,
+} from '@/components/module/ModuleManageModal'
 import { VENDORS, VENDOR_COLOR, type Vendor } from '@/data/channelPlan'
 
 /**
@@ -16,19 +24,7 @@ import { VENDORS, VENDOR_COLOR, type Vendor } from '@/data/channelPlan'
  * 廠商篩選在同一個頁籤內的各張表共用（在任一張表頭選，全部一起套用）。
  * 資料全為 mock。
  */
-type Comm = 'RF' | 'PLC' | 'NB-IoT' | 'LTE'
-const COMMS: Comm[] = ['RF', 'PLC', 'NB-IoT', 'LTE']
-
-// 廠商清單與識別色與頻道規劃共用（data/channelPlan.ts）
-
-interface ModuleRow {
-  vendor: Vendor
-  series: string
-  displayModel: string // 顯示型號
-  uploadModel: string // 上拋型號
-  comm: Comm
-}
-type Seed = [Vendor, string, string, Comm]
+type Seed = [Vendor, string, string, ModuleComm]
 
 const FAN_SEED: Seed[] = [
   ['SGCM', 'SGCM-W15-TFB', 'SGCM-W15-TFB', 'RF'],
@@ -54,31 +50,56 @@ const DCU_SEED: Seed[] = [
 ]
 
 /** 每個型號再展開兩個修訂版（顯示型號帶 -1／-2），讓每張表有幾列可看 */
-const build = (seed: Seed[]): ModuleRow[] =>
-  seed.flatMap(([vendor, series, upload, comm]) =>
-    [0, 1, 2].map((rev) => ({ vendor, series, comm, uploadModel: upload, displayModel: rev ? `${series}-${rev}` : series })),
+const build = (kind: ModuleKind, seed: Seed[]): ModuleRow[] =>
+  seed.flatMap(([vendor, series, upload, comm], si) =>
+    [0, 1, 2].map((rev) => ({
+      id: `${kind}-${si}-${rev}`,
+      vendor,
+      series,
+      comm,
+      uploadModel: upload,
+      displayModel: rev ? `${series}-${rev}` : series,
+    })),
   )
-const ROWS = { fan: build(FAN_SEED), dcu: build(DCU_SEED) }
+const INITIAL_ROWS: Record<ModuleKind, ModuleRow[]> = {
+  fan: build('fan', FAN_SEED),
+  dcu: build('dcu', DCU_SEED),
+}
 
 const ALL = 'ALL'
 
-/* ───────────────────────── 頁面：裝置列表（FAN／DCU 頁籤） ───────────────────────── */
-
-const TABS = [
-  { key: 'fan', label: 'FAN' },
-  { key: 'dcu', label: 'DCU' },
-] as const
-type TabKey = (typeof TABS)[number]['key']
+/* ───────────────────────── 頁面：模組型號（FAN／DCU 頁籤） ───────────────────────── */
 
 /** 裝置模組 → 模組型號 */
 export function DeviceModule() {
-  const [tab, setTab] = useState<TabKey>('fan')
+  const [tab, setTab] = useState<ModuleKind>('fan')
+  const [data, setData] = useState<Record<ModuleKind, ModuleRow[]>>(() => INITIAL_ROWS)
+  const [manageOpen, setManageOpen] = useState(false)
+
   return (
     <div className="flex flex-col gap-3 p-4 min-w-[1280px]">
-      <PageTitle title="模組型號" icon={<ClipboardList size={20} className="text-brand" />} />
-      <PillTabs tabs={TABS} value={tab} onChange={setTab} />
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <PageTitle title="模組型號" icon={<ClipboardList size={20} className="text-brand" />} />
+        <button
+          type="button"
+          onClick={() => setManageOpen(true)}
+          className="rounded-lg bg-[#E7000B] px-3 py-1.5 text-[14px] font-semibold text-white hover:opacity-90"
+        >
+          模組管理
+        </button>
+      </div>
+      <PillTabs tabs={MODULE_KINDS} value={tab} onChange={setTab} />
       {/* key：換頁籤就重置廠商篩選 */}
-      <CommTables key={tab} rows={ROWS[tab]} />
+      <CommTables key={tab} rows={data[tab]} />
+
+      {manageOpen && (
+        <ModuleManageModal
+          data={data}
+          initialKind={tab}
+          onApply={setData}
+          onClose={() => setManageOpen(false)}
+        />
+      )}
     </div>
   )
 }
@@ -88,7 +109,7 @@ function CommTables({ rows }: { rows: ModuleRow[] }) {
   const shown = rows.filter((r) => vendor === ALL || r.vendor === vendor)
   return (
     <div className="flex flex-col gap-4">
-      {COMMS.map((comm) => {
+      {MODULE_COMMS.map((comm) => {
         const list = shown.filter((r) => r.comm === comm)
         const total = rows.filter((r) => r.comm === comm).length
         if (total === 0) return null // 這個頁籤根本沒有此通訊形式的型號，整張表不出現
