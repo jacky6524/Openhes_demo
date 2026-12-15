@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bot,
@@ -410,7 +410,8 @@ export function StatsReport() {
   const [jobs, setJobs] = useState<Job[]>(SEED_JOBS)
   const [schedules, setSchedules] = useState<Schedule[]>(SEED_SCHEDULES)
   const [showScheduleModal, setShowScheduleModal] = useState(false)
-  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null)
+  /** 排程管理彈窗內：正在該列下方展開編輯的排程 id */
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [tab, setTab] = useState<StateTab>('all')
   const [typeFilter, setTypeFilter] = useState<string>('')
@@ -453,57 +454,28 @@ export function StatsReport() {
   const submit = () => {
     if (invalid) return
     if (form.mode === 'schedule') {
-      if (editingScheduleId) {
-        const schName = form.scheduleName.trim() || `自動產生報表 - ${form.type}`
-        setSchedules((all) =>
-          all.map((s) =>
-            s.id === editingScheduleId
-              ? {
-                  ...s,
-                  name: schName,
-                  type: form.type,
-                  cases: form.cases,
-                  office: form.office,
-                  group: form.group,
-                  freq: form.scheduleFreq,
-                  time: form.scheduleTime,
-                  dayOfWeek: form.scheduleDayOfWeek,
-                  dayOfMonth: form.scheduleDayOfMonth,
-                  rangePreset: form.scheduleRange,
-                  format: form.format,
-                  encoding: form.encoding,
-                  enabled: form.scheduleEnabled,
-                  note: form.note || schName,
-                }
-              : s,
-          ),
-        )
-        setNotice(`已更新排程設定「${schName}」`)
-        setEditingScheduleId(null)
-      } else {
-        const schName = form.scheduleName.trim() || `自動產生報表 - ${form.type}`
-        const newSch: Schedule = {
-          id: `sch-${Date.now().toString(36)}`,
-          name: schName,
-          type: form.type,
-          cases: form.cases,
-          office: form.office,
-          group: form.group,
-          freq: form.scheduleFreq,
-          time: form.scheduleTime,
-          dayOfWeek: form.scheduleDayOfWeek,
-          dayOfMonth: form.scheduleDayOfMonth,
-          rangePreset: form.scheduleRange,
-          format: form.format,
-          encoding: form.encoding,
-          enabled: form.scheduleEnabled,
-          lastRunAt: null,
-          nextRunAt: NOW + 18.5 * 3_600_000,
-          note: form.note || schName,
-        }
-        setSchedules((all) => [newSch, ...all])
-        setNotice(`已建立自動排程「${newSch.name}」（${FREQ_LABELS[newSch.freq]} ${newSch.time} 執行）`)
+      const schName = form.scheduleName.trim() || `自動產生報表 - ${form.type}`
+      const newSch: Schedule = {
+        id: `sch-${Date.now().toString(36)}`,
+        name: schName,
+        type: form.type,
+        cases: form.cases,
+        office: form.office,
+        group: form.group,
+        freq: form.scheduleFreq,
+        time: form.scheduleTime,
+        dayOfWeek: form.scheduleDayOfWeek,
+        dayOfMonth: form.scheduleDayOfMonth,
+        rangePreset: form.scheduleRange,
+        format: form.format,
+        encoding: form.encoding,
+        enabled: form.scheduleEnabled,
+        lastRunAt: null,
+        nextRunAt: NOW + 18.5 * 3_600_000,
+        note: form.note || schName,
       }
+      setSchedules((all) => [newSch, ...all])
+      setNotice(`已建立自動排程「${newSch.name}」（${FREQ_LABELS[newSch.freq]} ${newSch.time} 執行）`)
     } else {
       const job: Job = { id: newId(), form, source: 'manual', owner: 'admin', createdAt: NOW, finishedAt: null, progress: 0, state: 'queued', error: '', est }
       setJobs((all) => [job, ...all])
@@ -513,27 +485,10 @@ export function StatsReport() {
     }
   }
 
-  const editSchedule = (s: Schedule) => {
-    setForm({
-      ...emptyForm(s.type, 'schedule'),
-      cases: s.cases,
-      office: s.office,
-      group: s.group,
-      format: s.format,
-      encoding: s.encoding,
-      note: s.note,
-      mode: 'schedule',
-      scheduleFreq: s.freq,
-      scheduleTime: s.time,
-      scheduleDayOfWeek: s.dayOfWeek,
-      scheduleDayOfMonth: s.dayOfMonth,
-      scheduleRange: s.rangePreset,
-      scheduleName: s.name,
-      scheduleEnabled: s.enabled,
-    })
-    setEditingScheduleId(s.id)
-    setShowScheduleModal(false)
-    topRef.current?.scrollIntoView({ behavior: 'smooth' })
+  const saveSchedule = (next: Schedule) => {
+    setSchedules((all) => all.map((s) => (s.id === next.id ? next : s)))
+    setInlineEditId(null)
+    setNotice(`已更新排程設定「${next.name}」`)
   }
 
   const toggleSchedule = (id: string) => {
@@ -544,6 +499,7 @@ export function StatsReport() {
 
   const deleteSchedule = (id: string) => {
     setSchedules((all) => all.filter((s) => s.id !== id))
+    if (inlineEditId === id) setInlineEditId(null)
   }
 
   const retry = (j: Job) => setJobs((all) => all.map((x) => (x.id === j.id ? { ...x, state: 'queued', progress: 0, error: '', createdAt: NOW, finishedAt: null } : x)))
@@ -573,21 +529,6 @@ export function StatsReport() {
           <SectionTitle title="產生報表" />
 
           <div className="flex items-center gap-2">
-            {editingScheduleId && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-[12px] font-medium text-brand">
-                <span>編輯排程中</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingScheduleId(null)
-                    set('scheduleName', `每日自動產生 - ${form.type}`)
-                  }}
-                  className="ml-1 text-[11px] underline hover:opacity-80"
-                >
-                  取消
-                </button>
-              </span>
-            )}
             <button
               type="button"
               onClick={() => setShowScheduleModal(true)}
@@ -609,7 +550,6 @@ export function StatsReport() {
             value={form.mode}
             onChange={(m) => {
               set('mode', m)
-              if (m === 'instant') setEditingScheduleId(null)
             }}
           />
         </div>
@@ -790,7 +730,7 @@ export function StatsReport() {
                 disabled={invalid}
                 className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-4 text-[13px] font-semibold text-white shadow hover:opacity-90 disabled:opacity-40 transition-opacity"
               >
-                {editingScheduleId ? '更新排程設定' : '儲存排程設定'}
+                儲存排程設定
               </button>
             </div>
           )}
@@ -911,13 +851,14 @@ export function StatsReport() {
       {showScheduleModal && (
         <SimpleModal
           title="排程管理"
-          onClose={() => setShowScheduleModal(false)}
-          width={880}
+          onClose={() => { setShowScheduleModal(false); setInlineEditId(null) }}
+          width={1080}
           actions={
             <button
               type="button"
               onClick={() => {
                 setShowScheduleModal(false)
+                setInlineEditId(null)
                 setNotice('排程設定已更新')
               }}
               className="inline-flex h-8 items-center justify-center rounded-lg bg-[#E7000B] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
@@ -927,16 +868,17 @@ export function StatsReport() {
           }
         >
           <div className="space-y-4">
-            <div className="rounded-xl border border-border overflow-hidden">
+            {/* 不用 overflow-hidden：展開的編輯列裡有案別複選下拉，會被裁掉 */}
+            <div className="rounded-xl border border-border">
               <table className="w-full text-left text-[13px] border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-inset text-ink-sub">
-                    <th className="px-3.5 py-2.5 font-medium">排程名稱 / 報表類型</th>
+                    <th className="rounded-tl-xl px-3.5 py-2.5 font-medium">排程名稱 / 報表類型</th>
                     <th className="px-3.5 py-2.5 font-medium">週期與時間</th>
                     <th className="px-3.5 py-2.5 font-medium">資料區間</th>
                     <th className="px-3.5 py-2.5 font-medium text-center">狀態</th>
                     <th className="px-3.5 py-2.5 font-medium">下次執行</th>
-                    <th className="px-3.5 py-2.5 font-medium text-right">操作</th>
+                    <th className="rounded-tr-xl px-3.5 py-2.5 font-medium text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -947,15 +889,17 @@ export function StatsReport() {
                         : s.freq === 'weekly'
                         ? `每${WEEK_DAYS[s.dayOfWeek - 1]} ${s.time}`
                         : `每月 ${s.dayOfMonth} 日 ${s.time}`
+                    const editing = inlineEditId === s.id
                     return (
-                      <tr key={s.id} className="hover:bg-inset/30 transition-colors">
+                      <Fragment key={s.id}>
+                      <tr className={`transition-colors ${editing ? 'bg-brand-soft/40' : 'hover:bg-inset/30'}`}>
                         <td className="px-3.5 py-3">
                           <div className="font-semibold text-ink">{s.name}</div>
                           <div className="flex items-center gap-2 text-[12px] text-ink-mut mt-0.5">
                             <span className="rounded bg-brand-soft px-1.5 py-0.2 text-[11px] font-medium text-brand">
                               {s.type}
                             </span>
-                            <span>{s.cases.length ? s.cases.join('、') : '全部案別'}</span>
+                            <span>{s.cases.length ? s.cases.map((id) => CASES.find((c) => c.id === id)?.name ?? id).join('、') : '全部案別'}</span>
                             {s.office && <span>· {s.office}</span>}
                           </div>
                         </td>
@@ -988,12 +932,14 @@ export function StatsReport() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => editSchedule(s)}
-                              title="編輯此排程設定"
-                              className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[12px] font-medium text-ink-sub hover:bg-inset hover:text-ink"
+                              onClick={() => setInlineEditId(editing ? null : s.id)}
+                              title={editing ? '收合編輯' : '在此列下方展開編輯'}
+                              aria-expanded={editing}
+                              className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium ${editing ? 'border-brand bg-brand-soft text-brand' : 'border-border text-ink-sub hover:bg-inset hover:text-ink'}`}
                             >
                               <Pencil size={11} />
                               <span>編輯</span>
+                              <ChevronRight size={12} className={`transition-transform ${editing ? '-rotate-90' : 'rotate-90'}`} />
                             </button>
                             <button
                               type="button"
@@ -1006,6 +952,14 @@ export function StatsReport() {
                           </div>
                         </td>
                       </tr>
+                      {editing && (
+                        <tr>
+                          <td colSpan={6} className="bg-brand-soft/20 px-3.5 py-3">
+                            <ScheduleEditor schedule={s} onSave={saveSchedule} onCancel={() => setInlineEditId(null)} />
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     )
                   })}
                   {schedules.length === 0 && (
@@ -1021,6 +975,101 @@ export function StatsReport() {
           </div>
         </SimpleModal>
       )}
+    </div>
+  )
+}
+
+/** 排程管理彈窗：在該排程列下方展開的編輯表單（改完按「儲存變更」才寫回） */
+function ScheduleEditor({ schedule, onSave, onCancel }: { schedule: Schedule; onSave: (s: Schedule) => void; onCancel: () => void }) {
+  const [d, setD] = useState<Schedule>(schedule)
+  const up = <K extends keyof Schedule>(k: K, v: Schedule[K]) => setD((x) => ({ ...x, [k]: v }))
+  const timeOpts = TIME_OPTIONS.includes(d.time) ? TIME_OPTIONS : [...TIME_OPTIONS, d.time].sort()
+  const error = !d.name.trim() ? '請輸入排程名稱' : null
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <Labeled label="排程名稱">
+          <input value={d.name} onChange={(e) => up('name', e.target.value)} placeholder="請輸入排程名稱" className={`${CTL} w-[260px]`} />
+        </Labeled>
+        <Labeled label="報表類型">
+          <select value={d.type} onChange={(e) => up('type', e.target.value as ReportType)} className={`${CTL} w-[190px] font-medium`}>
+            {REPORT_TYPES.map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </Labeled>
+        <Labeled label="案別" hint="可複選">
+          <MultiSelect options={CASE_OPTIONS} value={d.cases} onChange={(cases) => up('cases', cases)} placeholder="全部案別" width={200} />
+        </Labeled>
+        <Labeled label="區處">
+          <select value={d.office} onChange={(e) => up('office', e.target.value)} className={`${CTL} w-[130px]`}>
+            <option value="">全部</option>
+            {OFFICE_OPTIONS.map((o) => <option key={o}>{o}</option>)}
+          </select>
+        </Labeled>
+        <Labeled label="群組" hint="選填">
+          <GroupSelect value={d.group} onChange={(v) => up('group', v)} className="w-[170px]" />
+        </Labeled>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <Labeled label="排程週期">
+          <select value={d.freq} onChange={(e) => up('freq', e.target.value as ScheduleFreq)} className={`${CTL} w-[100px] font-medium`}>
+            <option value="daily">每日</option>
+            <option value="weekly">每週</option>
+            <option value="monthly">每月</option>
+          </select>
+        </Labeled>
+        {d.freq === 'weekly' && (
+          <Labeled label="執行星期">
+            <select value={d.dayOfWeek} onChange={(e) => up('dayOfWeek', Number(e.target.value))} className={`${CTL} w-[100px]`}>
+              {WEEK_DAYS.map((w, idx) => <option key={w} value={idx + 1}>{w}</option>)}
+            </select>
+          </Labeled>
+        )}
+        {d.freq === 'monthly' && (
+          <Labeled label="每月日期">
+            <select value={d.dayOfMonth} onChange={(e) => up('dayOfMonth', Number(e.target.value))} className={`${CTL} w-[110px]`}>
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>每月 {n} 日</option>)}
+            </select>
+          </Labeled>
+        )}
+        <Labeled label="執行時間">
+          <select value={d.time} onChange={(e) => up('time', e.target.value)} className={`${CTL} w-[96px] font-mono`}>
+            {timeOpts.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Labeled>
+        <Labeled label="資料相對區間">
+          <select value={d.rangePreset} onChange={(e) => up('rangePreset', e.target.value as ScheduleRangePreset)} className={`${CTL} w-[200px]`}>
+            {(Object.keys(RANGE_PRESET_LABELS) as ScheduleRangePreset[]).map((k) => <option key={k} value={k}>{RANGE_PRESET_LABELS[k]}</option>)}
+          </select>
+        </Labeled>
+        <Labeled label="檔案格式">
+          <select value={d.format} onChange={(e) => up('format', e.target.value as Schedule['format'])} className={`${CTL} w-[130px]`}>
+            <option value="xlsx">Excel（.xlsx）</option>
+            <option value="csv">CSV</option>
+          </select>
+        </Labeled>
+        {d.format === 'csv' && (
+          <Labeled label="編碼">
+            <select value={d.encoding} onChange={(e) => up('encoding', e.target.value as Schedule['encoding'])} className={`${CTL} w-[90px]`}>
+              <option>UTF-8</option>
+              <option>Big5</option>
+            </select>
+          </Labeled>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <button type="button" onClick={onCancel} className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-ink-sub hover:bg-inset hover:text-ink">
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={() => !error && onSave({ ...d, name: d.name.trim() })}
+            disabled={!!error}
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 transition-opacity"
+          >
+            儲存變更
+          </button>
+        </div>
+      </div>
+      {error && <div className="text-[12px] text-danger">{error}</div>}
     </div>
   )
 }

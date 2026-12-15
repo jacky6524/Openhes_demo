@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Fragment, useMemo, useState } from 'react'
+import { ChevronDown, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { SimpleModal } from '@/components/shared/SimpleModal'
 import { PillTabs } from '@/components/shared/PillTabs'
 import { appMessage } from '@/components/shared/MessageHost'
@@ -64,6 +64,7 @@ function emptyDraft(kind: ModuleKind, vendor: Vendor, comm: ModuleComm): Draft {
  * - 標題最右側為淡粉「+ 新增」按鈕
  * - 頂部提供 FAN／DCU 切換、廠商篩選、通訊篩選與關鍵字搜尋
  * - 新增、編輯或刪除立即同步更新外層模組型號清單
+ * - 「新增」表單在清單上方；列尾「編輯」在該列正下方展開表單（2026-12-14 業主意見）
  */
 export function ModuleManageModal({
   data,
@@ -182,6 +183,115 @@ export function ModuleManageModal({
     if (editingId === r.id) setEditorMode(null)
   }
 
+  /** 新增／編輯表單；inline=true 時放在被編輯列下方（不重複外框） */
+  const renderEditor = (inline = false) => (
+      <div className={inline ? 'space-y-3' : 'space-y-3 rounded-xl border border-brand/20 bg-brand-soft/20 p-3.5'}>
+        <div className="flex items-center gap-2">
+          <span className="size-2.5 rounded-sm" style={{ background: VENDOR_COLOR[draft.vendor] }} />
+          <span className="text-[13.5px] font-semibold text-ink">
+            {editorMode === 'create' ? `新增 ${draft.kind.toUpperCase()} 模組型號` : `正在編輯：${draft.displayModel}`}
+          </span>
+        </div>
+
+        {/* 第一排：模組分類、廠商、通訊 */}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">類型</span>
+            <select
+              value={draft.kind}
+              onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as ModuleKind }))}
+              className={`${CTL_SELECT} w-[100px]`}
+            >
+              {MODULE_KINDS.map((k) => (
+                <option key={k.key} value={k.key}>{k.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">廠商</span>
+            <select
+              value={draft.vendor}
+              onChange={(e) => setDraft((d) => ({ ...d, vendor: e.target.value as Vendor }))}
+              className={`${CTL_SELECT} w-[132px]`}
+            >
+              {VENDORS.map((v) => (
+                <option key={v} value={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">通訊</span>
+            <select
+              value={draft.comm}
+              onChange={(e) => setDraft((d) => ({ ...d, comm: e.target.value as ModuleComm }))}
+              className={`${CTL_SELECT} w-[120px]`}
+            >
+              {MODULE_COMMS.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {/* 第二排：系列、顯示型號、上拋型號 與動作按鈕 */}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">系列</span>
+            <input
+              value={draft.series}
+              onChange={(e) => setDraft((d) => ({ ...d, series: e.target.value }))}
+              placeholder="例：SGCM-W15-TFB"
+              className={`${CTL} w-[180px]`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">顯示型號</span>
+            <input
+              value={draft.displayModel}
+              onChange={(e) => setDraft((d) => ({ ...d, displayModel: e.target.value }))}
+              placeholder="例：SGCM-W15-TFB-1"
+              className={`${CTL} w-[190px]`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">上拋型號</span>
+            <input
+              value={draft.uploadModel}
+              onChange={(e) => setDraft((d) => ({ ...d, uploadModel: e.target.value }))}
+              placeholder="例：SGCM-W15-TFB"
+              className={`${CTL} w-[180px]`}
+            />
+          </label>
+
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={closeEditor}
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-ink-sub hover:bg-inset hover:text-ink"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={commitEditor}
+              disabled={!!validationError}
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 transition-opacity"
+            >
+              {editorMode === 'create' ? '新增' : '儲存變更'}
+            </button>
+          </div>
+        </div>
+
+        {validationError && (
+          <div className="text-[12px] text-danger">{validationError}</div>
+        )}
+      </div>
+  )
+
   return (
     <SimpleModal
       title="模組管理"
@@ -244,114 +354,8 @@ export function ModuleManageModal({
           </div>
         </div>
 
-        {/* 新增／編輯表單區 */}
-        {editorMode !== null && (
-          <div className="space-y-3 rounded-xl border border-brand/20 bg-brand-soft/20 p-3.5">
-            <div className="flex items-center gap-2">
-              <span className="size-2.5 rounded-sm" style={{ background: VENDOR_COLOR[draft.vendor] }} />
-              <span className="text-[13.5px] font-semibold text-ink">
-                {editorMode === 'create' ? `新增 ${draft.kind.toUpperCase()} 模組型號` : `正在編輯：${draft.displayModel}`}
-              </span>
-            </div>
-
-            {/* 第一排：模組分類、廠商、通訊 */}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">類型</span>
-                <select
-                  value={draft.kind}
-                  onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as ModuleKind }))}
-                  className={`${CTL_SELECT} w-[100px]`}
-                >
-                  {MODULE_KINDS.map((k) => (
-                    <option key={k.key} value={k.key}>{k.label}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">廠商</span>
-                <select
-                  value={draft.vendor}
-                  onChange={(e) => setDraft((d) => ({ ...d, vendor: e.target.value as Vendor }))}
-                  className={`${CTL_SELECT} w-[132px]`}
-                >
-                  {VENDORS.map((v) => (
-                    <option key={v} value={v}>{v}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">通訊</span>
-                <select
-                  value={draft.comm}
-                  onChange={(e) => setDraft((d) => ({ ...d, comm: e.target.value as ModuleComm }))}
-                  className={`${CTL_SELECT} w-[120px]`}
-                >
-                  {MODULE_COMMS.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            {/* 第二排：系列、顯示型號、上拋型號 與動作按鈕 */}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">系列</span>
-                <input
-                  value={draft.series}
-                  onChange={(e) => setDraft((d) => ({ ...d, series: e.target.value }))}
-                  placeholder="例：SGCM-W15-TFB"
-                  className={`${CTL} w-[180px]`}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">顯示型號</span>
-                <input
-                  value={draft.displayModel}
-                  onChange={(e) => setDraft((d) => ({ ...d, displayModel: e.target.value }))}
-                  placeholder="例：SGCM-W15-TFB-1"
-                  className={`${CTL} w-[190px]`}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">上拋型號</span>
-                <input
-                  value={draft.uploadModel}
-                  onChange={(e) => setDraft((d) => ({ ...d, uploadModel: e.target.value }))}
-                  placeholder="例：SGCM-W15-TFB"
-                  className={`${CTL} w-[180px]`}
-                />
-              </label>
-
-              <div className="ml-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={closeEditor}
-                  className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-ink-sub hover:bg-inset hover:text-ink"
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  onClick={commitEditor}
-                  disabled={!!validationError}
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 transition-opacity"
-                >
-                  {editorMode === 'create' ? '新增' : '儲存變更'}
-                </button>
-              </div>
-            </div>
-
-            {validationError && (
-              <div className="text-[12px] text-danger">{validationError}</div>
-            )}
-          </div>
-        )}
+        {/* 新增：表單在清單上方；編輯：表單在該列正下方展開（見表格） */}
+        {editorMode === 'create' && renderEditor()}
 
         {/* 下方模組型號清單表格 */}
         <div className="rounded-xl border border-border overflow-hidden">
@@ -371,8 +375,8 @@ export function ModuleManageModal({
                 {shownItems.map((r) => {
                   const isEditing = editingId === r.id
                   return (
+                    <Fragment key={r.id}>
                     <tr
-                      key={r.id}
                       className={`transition-colors ${isEditing ? 'bg-brand-soft/40' : 'hover:bg-inset/30'}`}
                     >
                       <td className="px-3.5 py-3 whitespace-nowrap">
@@ -389,12 +393,14 @@ export function ModuleManageModal({
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => openEdit(r)}
-                            title="編輯此模組型號"
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[12px] font-medium text-ink-sub hover:bg-inset hover:text-ink"
+                            onClick={() => (isEditing ? closeEditor() : openEdit(r))}
+                            title={isEditing ? '收合編輯' : '在此列下方展開編輯'}
+                            aria-expanded={isEditing}
+                            className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium ${isEditing ? 'border-brand bg-brand-soft text-brand' : 'border-border text-ink-sub hover:bg-inset hover:text-ink'}`}
                           >
                             <Pencil size={11} />
                             <span>編輯</span>
+                            <ChevronDown size={12} className={`transition-transform ${isEditing ? 'rotate-180' : ''}`} />
                           </button>
                           <button
                             type="button"
@@ -407,6 +413,14 @@ export function ModuleManageModal({
                         </div>
                       </td>
                     </tr>
+                    {isEditing && (
+                      <tr>
+                        <td colSpan={6} className="bg-brand-soft/20 px-3.5 py-3">
+                          {renderEditor(true)}
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   )
                 })}
                 {shownItems.length === 0 && (

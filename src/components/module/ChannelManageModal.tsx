@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { AlertTriangle, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react'
+import { Fragment, useMemo, useState } from 'react'
+import { AlertTriangle, ChevronDown, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react'
 import { SimpleModal } from '@/components/shared/SimpleModal'
 import { appMessage } from '@/components/shared/MessageHost'
 import {
@@ -60,7 +60,7 @@ const CTL_SELECT =
 /**
  * 頻道管理彈窗（視覺比照統計報表「排程管理」彈窗，採即時生效模式）：
  * - 新增、編輯或刪除後立即同步更新外層頻道規劃表格與頻譜圖，不需二次按儲存
- * - 上方提供廠商篩選、搜尋與「新增」；點新增或列尾「編輯」於上方展開精簡設定表單
+ * - 上方提供廠商篩選、搜尋與「新增」；「新增」表單在清單上方，列尾「編輯」則在該列正下方展開表單（2026-12-14 業主意見）
  * - 下方以單欄清單表格呈現所有 HES 設定，列尾提供「編輯」與「刪除」按鈕
  */
 export function ChannelManageModal({
@@ -223,6 +223,165 @@ export function ChannelManageModal({
 
   const laneMeta = LANE_META[draft.lane]
 
+  /** 新增／編輯表單；inline=true 時放在被編輯列下方（不重複外框） */
+  const renderEditor = (inline = false) => (
+      <div className={inline ? 'space-y-3' : 'space-y-3 rounded-xl border border-brand/20 bg-brand-soft/20 p-3.5'}>
+        <div className="flex items-center gap-2">
+          <span className="size-2.5 rounded-sm" style={{ background: laneColor(draft.lane) }} />
+          <span className="text-[13.5px] font-semibold text-ink">
+            {editorMode === 'create' ? '新增頻點設定' : `正在編輯：${draft.lane} · HES ${draft.hes}`}
+          </span>
+          <span className="text-[11.5px] tabular-nums text-ink-mut">
+            （參考公式：{laneMeta.base} + {laneMeta.step} × CH）
+          </span>
+        </div>
+
+        {/* 第一排：廠商、HES 代碼、適用案別 */}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">廠商／分組</span>
+            <select
+              value={draft.lane}
+              onChange={(e) => handleLaneChange(e.target.value as Lane)}
+              className={`${CTL_SELECT} w-[160px]`}
+            >
+              {LANES.map((l) => (
+                <option key={l} value={l}>{l}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">HES 設定</span>
+            <input
+              value={draft.hes}
+              onChange={(e) => setDraft((d) => ({ ...d, hes: e.target.value }))}
+              placeholder="例：A、O、sO"
+              className={`${CTL} w-[120px]`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">適用案別</span>
+            <select
+              value={draft.caseId}
+              onChange={(e) => setDraft((d) => ({ ...d, caseId: e.target.value }))}
+              className={`${CTL_SELECT} w-[130px]`}
+            >
+              {CHANNEL_CASES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {/* 第二排：Channel 1 / 頻點 1、Channel 2 / 頻點 2 與動作按鈕 */}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">Channel 1</span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={draft.ch1}
+              onChange={(e) => handleChannelInput(1, e.target.value)}
+              placeholder="整數"
+              className={`${CTL} w-[92px] tabular-nums`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="flex items-center gap-1.5 text-[12px] text-ink-sub">
+              頻點 1（MHz）
+              {exp1 !== null && draft.f1.trim() !== fmt(exp1) && (
+                <button
+                  type="button"
+                  onClick={() => applyFormula(1)}
+                  title={`帶入公式換算值 ${fmt(exp1)} MHz`}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-brand hover:underline"
+                >
+                  <Sparkles size={10} />
+                  {fmt(exp1)}
+                </button>
+              )}
+            </span>
+            <input
+              type="number"
+              step={0.01}
+              min={SPECTRUM_MIN}
+              max={SPECTRUM_MAX}
+              value={draft.f1}
+              onChange={(e) => setDraft((d) => ({ ...d, f1: e.target.value }))}
+              placeholder="841.30"
+              className={`${CTL} w-[116px] tabular-nums`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] text-ink-sub">Channel 2（選填）</span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={draft.ch2}
+              onChange={(e) => handleChannelInput(2, e.target.value)}
+              placeholder="留空為單頻"
+              className={`${CTL} w-[112px] tabular-nums`}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="flex items-center gap-1.5 text-[12px] text-ink-sub">
+              頻點 2（MHz）
+              {exp2 !== null && draft.f2.trim() !== fmt(exp2) && (
+                <button
+                  type="button"
+                  onClick={() => applyFormula(2)}
+                  title={`帶入公式換算值 ${fmt(exp2)} MHz`}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-brand hover:underline"
+                >
+                  <Sparkles size={10} />
+                  {fmt(exp2)}
+                </button>
+              )}
+            </span>
+            <input
+              type="number"
+              step={0.01}
+              min={SPECTRUM_MIN}
+              max={SPECTRUM_MAX}
+              value={draft.f2}
+              onChange={(e) => setDraft((d) => ({ ...d, f2: e.target.value }))}
+              placeholder="留空為單頻"
+              className={`${CTL} w-[116px] tabular-nums`}
+            />
+          </label>
+
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={closeEditor}
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-ink-sub hover:bg-inset hover:text-ink"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={commitEditor}
+              disabled={!!validationError}
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 transition-opacity"
+            >
+              {editorMode === 'create' ? '新增' : '儲存變更'}
+            </button>
+          </div>
+        </div>
+
+        {validationError && (
+          <div className="text-[12px] text-danger">{validationError}</div>
+        )}
+      </div>
+  )
+
   return (
     <SimpleModal
       title="頻道管理"
@@ -266,164 +425,8 @@ export function ChannelManageModal({
           </div>
         </div>
 
-        {/* 新增／編輯表單區（樣式比照排程專屬設定區塊） */}
-        {editorMode !== null && (
-          <div className="space-y-3 rounded-xl border border-brand/20 bg-brand-soft/20 p-3.5">
-            <div className="flex items-center gap-2">
-              <span className="size-2.5 rounded-sm" style={{ background: laneColor(draft.lane) }} />
-              <span className="text-[13.5px] font-semibold text-ink">
-                {editorMode === 'create' ? '新增頻點設定' : `正在編輯：${draft.lane} · HES ${draft.hes}`}
-              </span>
-              <span className="text-[11.5px] tabular-nums text-ink-mut">
-                （參考公式：{laneMeta.base} + {laneMeta.step} × CH）
-              </span>
-            </div>
-
-            {/* 第一排：廠商、HES 代碼、適用案別 */}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">廠商／分組</span>
-                <select
-                  value={draft.lane}
-                  onChange={(e) => handleLaneChange(e.target.value as Lane)}
-                  className={`${CTL_SELECT} w-[160px]`}
-                >
-                  {LANES.map((l) => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">HES 設定</span>
-                <input
-                  value={draft.hes}
-                  onChange={(e) => setDraft((d) => ({ ...d, hes: e.target.value }))}
-                  placeholder="例：A、O、sO"
-                  className={`${CTL} w-[120px]`}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">適用案別</span>
-                <select
-                  value={draft.caseId}
-                  onChange={(e) => setDraft((d) => ({ ...d, caseId: e.target.value }))}
-                  className={`${CTL_SELECT} w-[130px]`}
-                >
-                  {CHANNEL_CASES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            {/* 第二排：Channel 1 / 頻點 1、Channel 2 / 頻點 2 與動作按鈕 */}
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">Channel 1</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={draft.ch1}
-                  onChange={(e) => handleChannelInput(1, e.target.value)}
-                  placeholder="整數"
-                  className={`${CTL} w-[92px] tabular-nums`}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="flex items-center gap-1.5 text-[12px] text-ink-sub">
-                  頻點 1（MHz）
-                  {exp1 !== null && draft.f1.trim() !== fmt(exp1) && (
-                    <button
-                      type="button"
-                      onClick={() => applyFormula(1)}
-                      title={`帶入公式換算值 ${fmt(exp1)} MHz`}
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-brand hover:underline"
-                    >
-                      <Sparkles size={10} />
-                      {fmt(exp1)}
-                    </button>
-                  )}
-                </span>
-                <input
-                  type="number"
-                  step={0.01}
-                  min={SPECTRUM_MIN}
-                  max={SPECTRUM_MAX}
-                  value={draft.f1}
-                  onChange={(e) => setDraft((d) => ({ ...d, f1: e.target.value }))}
-                  placeholder="841.30"
-                  className={`${CTL} w-[116px] tabular-nums`}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-ink-sub">Channel 2（選填）</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={draft.ch2}
-                  onChange={(e) => handleChannelInput(2, e.target.value)}
-                  placeholder="留空為單頻"
-                  className={`${CTL} w-[112px] tabular-nums`}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="flex items-center gap-1.5 text-[12px] text-ink-sub">
-                  頻點 2（MHz）
-                  {exp2 !== null && draft.f2.trim() !== fmt(exp2) && (
-                    <button
-                      type="button"
-                      onClick={() => applyFormula(2)}
-                      title={`帶入公式換算值 ${fmt(exp2)} MHz`}
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium text-brand hover:underline"
-                    >
-                      <Sparkles size={10} />
-                      {fmt(exp2)}
-                    </button>
-                  )}
-                </span>
-                <input
-                  type="number"
-                  step={0.01}
-                  min={SPECTRUM_MIN}
-                  max={SPECTRUM_MAX}
-                  value={draft.f2}
-                  onChange={(e) => setDraft((d) => ({ ...d, f2: e.target.value }))}
-                  placeholder="留空為單頻"
-                  className={`${CTL} w-[116px] tabular-nums`}
-                />
-              </label>
-
-              <div className="ml-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={closeEditor}
-                  className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-ink-sub hover:bg-inset hover:text-ink"
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  onClick={commitEditor}
-                  disabled={!!validationError}
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-[#E7000B] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 transition-opacity"
-                >
-                  {editorMode === 'create' ? '新增' : '儲存變更'}
-                </button>
-              </div>
-            </div>
-
-            {validationError && (
-              <div className="text-[12px] text-danger">{validationError}</div>
-            )}
-          </div>
-        )}
+        {/* 新增：表單在清單上方；編輯：表單在該列正下方展開（見表格） */}
+        {editorMode === 'create' && renderEditor()}
 
         {/* 下方 HES 設定清單表格（完全比照排程管理表格樣式） */}
         <div className="rounded-xl border border-border overflow-hidden">
@@ -444,8 +447,8 @@ export function ChannelManageModal({
                   const k = rowKey(r)
                   const isEditing = editingKey === k
                   return (
+                    <Fragment key={k}>
                     <tr
-                      key={k}
                       className={`transition-colors ${isEditing ? 'bg-brand-soft/40' : 'hover:bg-inset/30'}`}
                     >
                       <td className="px-3.5 py-3 whitespace-nowrap">
@@ -492,12 +495,14 @@ export function ChannelManageModal({
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => openEdit(r)}
-                            title="編輯此 HES 設定"
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[12px] font-medium text-ink-sub hover:bg-inset hover:text-ink"
+                            onClick={() => (isEditing ? closeEditor() : openEdit(r))}
+                            title={isEditing ? '收合編輯' : '在此列下方展開編輯'}
+                            aria-expanded={isEditing}
+                            className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium ${isEditing ? 'border-brand bg-brand-soft text-brand' : 'border-border text-ink-sub hover:bg-inset hover:text-ink'}`}
                           >
                             <Pencil size={11} />
                             <span>編輯</span>
+                            <ChevronDown size={12} className={`transition-transform ${isEditing ? 'rotate-180' : ''}`} />
                           </button>
                           <button
                             type="button"
@@ -510,6 +515,14 @@ export function ChannelManageModal({
                         </div>
                       </td>
                     </tr>
+                    {isEditing && (
+                      <tr>
+                        <td colSpan={6} className="bg-brand-soft/20 px-3.5 py-3">
+                          {renderEditor(true)}
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   )
                 })}
                 {shownItems.length === 0 && (
